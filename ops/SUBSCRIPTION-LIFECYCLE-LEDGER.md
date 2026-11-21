@@ -19,7 +19,7 @@
 
 | ID | Service | Current UACEE status / plan | Start date | Trial end | Next charge / renewal | Contract expiry | Billing / price | Auto-renew & cancellation | Restrictions / entitlements | Verification |
 |---|---|---|---|---|---|---|---|---|---|---|
-| SUB-001 | **ChatGPT** | **ACTIVE; PAID — founder confirmed.** Exact plan to verify from account | **NOT VERIFIED** | Not established | **NOT VERIFIED** | **NOT VERIFIED**; may be rolling | **Paid; amount, currency, period NOT VERIFIED** | **NOT VERIFIED** | Usage limits vary by plan/model; confirm current account entitlements and applicable project usage terms | Founder confirmed paid status 2026-11-21; invoice/settings still required |
+| SUB-001 | **ChatGPT Plus** | **ACTIVE; PAID — founder confirmed Plus** | **NOT VERIFIED** | Not established | **30 November 2026 — user-reported next billing/renewal date** | **NOT VERIFIED**; rolling subscription assumed only after checking terms | **Paid; exact amount/currency/cadence NOT VERIFIED** | **NOT VERIFIED** | Plan-specific usage limits and entitlements apply; verify account conditions | Founder confirmed Plus and 30/11 billing date on 2026-11-21; year interpreted as next occurrence in 2026, subject to account confirmation |
 | SUB-002 | GitHub (private `uacee-core`) | ACTIVE repository; account plan not verified | **NOT VERIFIED** | Not established | **NOT VERIFIED / MAY BE N/A** | **NOT VERIFIED / MAY BE N/A** | **NOT VERIFIED** | **NOT VERIFIED** | Verify storage, collaboration, Actions minutes, repository security features and any account quotas | Private repository verified; account billing not checked |
 | SUB-003 | Jira Cloud | Intended Free plan; **no verified site or active account** | **NOT STARTED / NOT VERIFIED** | N/A until activated | N/A until activated | N/A until activated | **£0 target only; actual billing NOT VERIFIED** | Confirm after signup | Confirm actual Free-plan user, storage, automation and admin limits before relying on them | Proposal only |
 | SUB-004 | Atlassian connector for ChatGPT | NOT CONNECTED | **NOT STARTED** | N/A | N/A | N/A | **NOT VERIFIED** | N/A until connected | Requires consent, Jira permissions and possibly account/provider rate limits | Proposal only |
@@ -41,7 +41,7 @@
 
 ## Immediate evidence gaps (not a blocker for current milestone)
 
-- **ChatGPT:** Confirm the exact plan, activation/start date (first invoice or billing history), next billing date, actual amount, cancellation terms and current usage limits. Do not infer these from today's date or model version.
+- **ChatGPT Plus:** Plan confirmed by founder and next billing date reported as **30 November 2026**. Verify against account invoice/settings; original activation/start date, billed amount, currency, cadence, auto-renew, cancellation terms and current usage limits remain unverified. Review renewal before 30 November 2026; the normal 30-day review window is already past as of 21 November 2026.
 - **GitHub:** Confirm actual account billing tier and any limits that might affect build/test workloads.
 - **Jira:** After a free account is created, record activation date and actual plan, site restrictions and billing/renewal conditions.
 
