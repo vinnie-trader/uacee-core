@@ -16,14 +16,16 @@
 - **REJECTED / RETIRED:** Not selected or no longer needed, with recorded rationale.
 - **REVIEW REQUIRED:** Need to validate account, licensing, costs or actual project usage.
 
-**Cost precision:** Do not infer subscription prices from product plans. Record *free tier available* separately from *account billed amount*. If unverified, use **UNKNOWN / VERIFY**. Record pricing currency, billing cycle, seat count and verification date when actual invoices/settings become available.
+**Cost precision:** Do not infer subscription prices from product plans. Record *free tier available* separately from *account billed amount*. If unverified, use **UNKNOWN / VERIFY**. Record pricing currency, billing cycle, seat count and verification date when actual invoices/settings become available. **Paid ChatGPT subscription is confirmed by the founder**; dates and actual charge remain unverified.
+
+**Subscription lifecycle & restrictions:** For every hosted subscription, SaaS app, paid licence or quota-limited free tier track **start/activation date, trial expiry (if any), billing interval, next renewal/charge date, contractual expiry/end date (if any), auto-renewal status, cancellation notice/deadline, plan restrictions, quotas, overage policy, verified price, payment owner, source and last-verified date**. Rolling subscriptions may have no fixed end date: distinguish **next renewal** from **expiry**. Unknown fields must explicitly say **NOT VERIFIED**. Canonical lifecycle ledger: [ops/SUBSCRIPTION-LIFECYCLE-LEDGER.md](../ops/SUBSCRIPTION-LIFECYCLE-LEDGER.md).
 
 ## Active project systems and decisions
 
 | ID | Product or tool | Type | Status | Why selected / intended role | Alternatives or trade-offs | Billing / licence status | Decision |
 |---|---|---|---|---|---|---|---|
 | TECH-001 | GitHub private repository `vinnie-trader/uacee-core` | Source control, audit trail | **ACTIVE / CONFIRMED** | Durable machine-independent version history for charter, evaluation specs, decisions and later code | Local Git only risks device loss; other remote Git hosts possible | Current billing and plan **UNKNOWN / VERIFY**; private repository confirmed | DEC-TECH-001 |
-| TECH-002 | ChatGPT Space — UACEE workspace | Research and project knowledge | **ACTIVE / CONFIRMED** | Maintain roadmap, research notes, decisions and deliberations alongside engineering | Markdown-only or separate wiki; avoid treating chats as sole backup | User account plan/actual UACEE allocation **UNKNOWN / VERIFY** | DEC-TECH-002 |
+| TECH-002 | ChatGPT Space — UACEE workspace | Research and project knowledge | **ACTIVE / CONFIRMED** | Maintain roadmap, research notes, decisions and deliberations alongside engineering | Markdown-only or separate wiki; avoid treating chats as sole backup | **PAID subscription (user-confirmed)**; exact plan, billed amount, start date, renewal date and quota **TO VERIFY**; see [Subscription Ledger](../ops/SUBSCRIPTION-LIFECYCLE-LEDGER.md) | DEC-TECH-002 |
 | TECH-003 | GitHub connection in ChatGPT | Repository editing/integration | **ACTIVE / CONFIRMED** | Supports remote edits and versioned project records without dependence on a single laptop | Manual Git/CLI | Connector-specific billing **UNKNOWN / VERIFY** | DEC-TECH-003 |
 | TECH-004 | JSON Schema Draft 2020-12 | Evaluation profile contract standard | **ACTIVE / DRAFT ADOPTED** | Portable, independently checkable FROM→TO configuration structure | Ad-hoc JSON, proprietary schema, YAML-only | Standard/specification; validator implementation not yet selected or tested | DEC-TECH-004 |
 
@@ -70,7 +72,7 @@
 
 ## Mandatory fields for every new technology or subscription
 
-Record **ID, vendor/product, purpose, category, status, responsible owner, decision date and reviewer, business justification, rejected alternatives, data exposure, IP/licence conditions, source link, billed plan/price/currency/cadence (or UNKNOWN), renewal/cancellation date, dependencies, measurable evaluation criteria, review trigger and current decision reference**. Record proposed and actual costs separately. Do not enter credentials, payment details or personal identifying information.
+Record **ID, vendor/product, purpose, category, status, responsible owner, decision date and reviewer, business justification, rejected alternatives, data exposure, IP/licence conditions, source link, billed plan/price/currency/cadence (or UNKNOWN), activation/start date, trial end, next payment/renewal date, contractual expiry (if one exists), auto-renewal, cancellation deadline and requirements, usage limits/restrictions/overage terms, dependencies, measurable evaluation criteria, review trigger and current decision reference**. Record proposed and actual costs separately. Do not enter credentials, payment details or personal identifying information.
 
 ## Change control
 
