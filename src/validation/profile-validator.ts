@@ -1,7 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import Ajv2020 from 'ajv/dist/2020.js';
-import addFormats from 'ajv-formats';
+import Ajv2020Module from 'ajv/dist/2020.js';
+import addFormatsModule from 'ajv-formats';
+import type { ErrorObject } from 'ajv';
+
+// These packages expose CommonJS module objects under NodeNext resolution.
+// Their .default exports are the callable constructor/plugin respectively.
+const Ajv2020 = Ajv2020Module.default;
+const addFormats = addFormatsModule.default;
 
 export type ValidationIssue = {
   path: string;
@@ -35,7 +41,7 @@ async function compiled() {
 export async function validateProfile(profile: unknown): Promise<ValidationResult> {
   const validate = await compiled();
   const valid = !!validate(profile);
-  const issues: ValidationIssue[] = valid ? [] : (validate.errors ?? []).map(error => {
+  const issues: ValidationIssue[] = valid ? [] : (validate.errors ?? []).map((error: ErrorObject) => {
     const missing = error.keyword === 'required' && typeof error.params.missingProperty === 'string'
       ? '/' + error.params.missingProperty.replaceAll('~', '~0').replaceAll('/', '~1')
       : '';
