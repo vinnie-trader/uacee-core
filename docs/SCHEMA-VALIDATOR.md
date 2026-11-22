@@ -19,4 +19,4 @@ The example profile includes `TO-NOT-SELECTED`, `UNKNOWN` model revision, `PENDI
 ## Proof and caveats
 Automated tests cover good structure, missing required fields, malformed types, bounds, duplicate fixtures, unknown properties, prohibited repository writes and mandatory sandbox. GitHub Actions runs type checking/tests on changes.
 
-Until a workflow execution is observed passing, the implementation is **committed but unverified**. Dependencies are declared with versions, but a `package-lock.json` has not yet been generated; create and commit it after a trusted `npm install` before treating the build as reproducible.
+The dependency graph is committed in `package-lock.json` (npm lockfile v3); GitHub Actions uses `npm ci` to verify it exactly. A green CI run demonstrates typecheck, unit tests and structural profile-validation command at its recorded commit. This remains **structural validation only**, not semantic execution readiness. Consult the relevant GitHub Actions run and Jira ticket before claiming milestone acceptance.
