@@ -23,7 +23,7 @@ async function serverTest(
 const config = (baseUrl: string) => ({ baseUrl, modelId: 'qwen-local', prompt: 'Return OK only', maxOutputTokens: 16 });
 const respond = (res: ServerResponse, content = 'OK', model = 'qwen-local') => {
   res.setHeader('content-type', 'application/json');
-  res.end(JSON.stringify({ model, choices: [{ message: { role: 'assistant', content } }], usage: { prompt_tokens: 4, completion_tokens: 1, total_tokens: 5 } }));
+  res.end(JSON.stringify({ model, choices: [{ finish_reason: 'stop', message: { role: 'assistant', content } }], usage: { prompt_tokens: 4, completion_tokens: 1, total_tokens: 5 } }));
 };
 
 test('single bounded POST to localhost returns evidence, never evaluation readiness', async () => {
@@ -48,6 +48,7 @@ test('single bounded POST to localhost returns evidence, never evaluation readin
     if (result.ok) {
       assert.equal(result.status, 'SMOKE_COMPLETED_NOT_EVALUATED');
       assert.equal(result.text, 'OK');
+      assert.equal(result.finishReason, 'stop');
       assert.equal(result.usage.totalTokens, 5);
     }
   });
@@ -96,7 +97,7 @@ test('unresponsive endpoint times out without claiming success', async () => {
   await serverTest((_req, _res) => {}, async base => {
     const r = await smokeInference({ ...config(base), timeoutMs: 40 });
     assert.equal(r.ok, false);
-    if (!r.ok) assert.equal(r.code, 'REQUEST_UNAVAILABLE');
+    if (!r.ok) assert.equal(r.code, 'REQUEST_TIMEOUT');
   });
 });
 
@@ -126,4 +127,47 @@ test('bad prompt or token/time limits block before fetch', async () => {
     const r = await smokeInference({ ...config('http://127.0.0.1:1234'), ...patch });
     assert.equal(r.ok, false);
   }
+});
+
+test('truncated nonempty content cannot masquerade as a completed smoke response', async () => {
+  await serverTest((_req, res) => {
+    res.setHeader('content-type', 'application/json');
+    res.end(JSON.stringify({
+      model: 'qwen-local', choices: [{
+        finish_reason: 'length', message: { role: 'assistant', content: 'partial answer' }
+      }]
+    }));
+  }, async base => {
+    const r = await smokeInference(config(base));
+    assert.equal(r.ok, false);
+    if (!r.ok) assert.equal(r.code, 'INCOMPLETE_GENERATION');
+  });
+});
+
+test('reasoning-only output exhausted at token limit is incomplete generation', async () => {
+  await serverTest((_req, res) => {
+    res.setHeader('content-type', 'application/json');
+    res.end(JSON.stringify({
+      model: 'qwen-local', choices: [{
+        finish_reason: 'length', message: { role: 'assistant', content: '', reasoning_content: 'internal reasoning' }
+      }]
+    }));
+  }, async base => {
+    const r = await smokeInference(config(base));
+    assert.equal(r.ok, false);
+    if (!r.ok) assert.equal(r.code, 'INCOMPLETE_GENERATION');
+  });
+});
+
+test('missing completion reason is blocked rather than treated as finished', async () => {
+  await serverTest((_req, res) => {
+    res.setHeader('content-type', 'application/json');
+    res.end(JSON.stringify({
+      model: 'qwen-local', choices: [{ message: { role: 'assistant', content: 'OK' } }]
+    }));
+  }, async base => {
+    const r = await smokeInference(config(base));
+    assert.equal(r.ok, false);
+    if (!r.ok) assert.equal(r.code, 'COMPLETION_UNVERIFIED');
+  });
 });
