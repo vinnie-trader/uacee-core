@@ -13,9 +13,8 @@ Each lesson should record: date, subject, context, what we observed, how it work
 ## Lessons
 1. [LEARN-001 — AI-assisted Jira ↔ GitHub orchestration](./LEARN-001-AI-ORCHESTRATION.md)
 
-## Contributor knowledge bank
-
-The [UACEE Knowledge Bank](../knowledge-bank/README.md) stores reusable onboarding quizzes, a separate facilitator answer key and the Learning-First Development session routine. Start with [KB-001 — Foundations](../knowledge-bank/KB-001-FOUNDATIONS.md).
+## Governance learning checkpoint
+- [DEFECT-001 — No Finding Left Behind](../governance/DEFECT-001.md): founder-approved classification principle separating detection, suspected cause, verification and disposition; adopted after SCRUM-13 live Qwen inference investigations. This is a governance rule, not a new software subsystem.
 
 ## Ground rules
 - Keep credentials, tokens, proprietary data and sensitive Jira content out of this folder.
