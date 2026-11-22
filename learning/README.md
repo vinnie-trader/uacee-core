@@ -13,6 +13,10 @@ Each lesson should record: date, subject, context, what we observed, how it work
 ## Lessons
 1. [LEARN-001 — AI-assisted Jira ↔ GitHub orchestration](./LEARN-001-AI-ORCHESTRATION.md)
 
+## Contributor knowledge bank
+
+The [UACEE Knowledge Bank](../knowledge-bank/README.md) stores reusable onboarding quizzes, a separate facilitator answer key and the Learning-First Development session routine. Start with [KB-001 — Foundations](../knowledge-bank/KB-001-FOUNDATIONS.md).
+
 ## Ground rules
 - Keep credentials, tokens, proprietary data and sensitive Jira content out of this folder.
 - Avoid copying Jira issue bodies or source files: link to their canonical records.
