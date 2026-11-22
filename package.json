@@ -12,7 +12,8 @@
     "test": "node --import tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
     "preflight:profile": "tsx src/cli/preflight-profile.ts",
-    "discover:lmstudio": "tsx src/cli/discover-lmstudio.ts"
+    "discover:lmstudio": "tsx src/cli/discover-lmstudio.ts",
+    "smoke:lmstudio": "tsx src/cli/smoke-lmstudio.ts"
   },
   "dependencies": {
     "ajv": "8.17.1",
