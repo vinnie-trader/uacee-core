@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import Ajv2020Module from 'ajv/dist/2020.js';
 import addFormatsModule from 'ajv-formats';
-import type { ErrorObject } from 'ajv';
+import type { AnySchema, ErrorObject } from 'ajv';
 
 // These packages expose CommonJS module objects under NodeNext resolution.
 // Their .default exports are the callable constructor/plugin respectively.
@@ -32,7 +32,7 @@ let validatorPromise: Promise<ReturnType<typeof ajv.compile>> | undefined;
 async function compiled() {
   validatorPromise ??= (async () => {
     const raw = await readFile(fileURLToPath(schemaUrl), 'utf8');
-    const schema: unknown = JSON.parse(raw);
+    const schema = JSON.parse(raw) as AnySchema;
     return ajv.compile(schema);
   })();
   return validatorPromise;
