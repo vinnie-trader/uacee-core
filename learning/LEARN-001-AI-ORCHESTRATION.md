@@ -84,3 +84,13 @@ Reference: [validator documentation](../docs/SCHEMA-VALIDATOR.md).
 ## 8. Next learning topics
 
 MCP tool calls and consent boundaries; commits vs branches vs PRs; GitHub Actions; verification gates; idempotent Jira updates; event/webhook triggers for a possible later controlled autonomous orchestrator. See [research note](../research/RESEARCH-005-ORCHESTRATION-AUTONOMY.md).
+
+## 9. CI debugging exercise — 22 November 2026
+
+**Incident:** GitHub Actions [run 44965512881](https://github.com/vinnie-trader/uacee-core/actions/runs/44965512881) failed on commit `8d73b83`. Dependency install succeeded, but TypeScript `npm run typecheck` stopped with TS2351 (Ajv constructor), TS2349 (ajv-formats callable) and TS7006 (implicit-any validation error). Unit tests did **not** run in that failed job.
+
+**Diagnosis:** NodeNext + CommonJS module export compatibility. Ajv and ajv-formats default imports resolved to module namespaces. The first repair selected `.default` exports and explicitly typed Ajv errors. CI then found TS2769: schema JSON typed as `unknown` cannot be passed to `compile`; the second repair declares the parsed document as Ajv `AnySchema`.
+
+**Practice:** read CI job logs → identify the earliest failing gate → make a minimal change on a `SCRUM-9` branch → open [PR #1](https://github.com/vinnie-trader/uacee-core/pull/1) → check new CI run → only merge on verified success. Upgraded checkout/setup-node actions to v5 to address the separate non-blocking Node.js 20 runtime deprecation warning.
+
+**Evidence status at this entry:** PR changes committed; new CI result must be independently checked. No claim that unit tests passed or SCRUM-9 is complete.
