@@ -1,0 +1,24 @@
+{
+  "name": "uacee-core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "UACEE FROM-to-TO feasibility profile validation",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "validate:profile": "tsx src/cli/validate-profile.ts",
+    "test": "node --import tsx --test tests/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "ajv": "8.17.1",
+    "ajv-formats": "3.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "tsx": "^4.20.3",
+    "typescript": "^5.8.3"
+  }
+}
