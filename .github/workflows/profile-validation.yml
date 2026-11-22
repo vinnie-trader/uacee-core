@@ -35,3 +35,12 @@ jobs:
         run: npm test
       - name: Validate planning profile structure
         run: npm run validate:profile -- examples/evaluation-profile.template.json
+      - name: Assert planning profile is BLOCKED by semantic preflight
+        run: |
+          set +e
+          node --import tsx src/cli/preflight-profile.ts examples/evaluation-profile.template.json > preflight-result.json
+          status=$?
+          set -e
+          cat preflight-result.json
+          test "$status" -eq 2
+          node -e 'const f=require("./preflight-result.json"); if(f.status!=="BLOCKED" || f.executionReady!==false || !f.findings.some(x=>x.code==="MODEL_UNSELECTED")) process.exit(1)'
