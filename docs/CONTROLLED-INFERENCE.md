@@ -17,7 +17,7 @@ The CLI sends a single `POST /v1/chat/completions` with `temperature:0`, `max_to
 
 ## Evidence
 
-Successful output is `SMOKE_COMPLETED_NOT_EVALUATED` with requested and returned model IDs, generated assistant text, measured local elapsed milliseconds and token usage **only if reported by LM Studio**. Some local models may not support the chosen chat endpoint or may take longer to start; an unsuccessful smoke test returns `BLOCKED` with a code.
+Successful output is `SMOKE_COMPLETED_NOT_EVALUATED` with requested and returned model IDs, generated assistant text, measured local elapsed milliseconds and token usage **only if reported by LM Studio**. Some local models may not support the chosen chat endpoint or may take longer to start; an unsuccessful smoke test returns `BLOCKED` with a code. The adapter requires `finish_reason: stop` and non-empty assistant content; `finish_reason: length` returns `INCOMPLETE_GENERATION` even for non-empty partial content. A missing or unrecognised completion reason returns `COMPLETION_UNVERIFIED`. Transport timeouts return `REQUEST_TIMEOUT` separately from `REQUEST_UNAVAILABLE`. A successful smoke record includes `finishReason: stop`. The adapter does not capture or output reasoning text.
 
 **Limitations:** A successful response does not establish revision/quantisation attestation, context-window capacity, hardware memory fit, model accuracy, independent expected answers, fixture provenance or FROM→TO comparative suitability. Model-specific completion semantics may vary. Never map a successful smoke test automatically to `preflightProfile.executionReady`.
 
