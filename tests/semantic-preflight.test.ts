@@ -46,7 +46,7 @@ test('all required probes passing may return READY', async () => {
   const r = await preflightProfile(readyInput(), probes());
   assert.equal(r.status, 'READY', JSON.stringify(r.findings));
   assert.equal(r.executionReady, true);
-  assert.equal(r.verifiedChecks.length, 9);
+  assert.equal(r.verifiedChecks.length, 10);
 });
 test('unavailable runtime adapter blocks even if content is valid', async () => {
   const p = probes(); delete p.runtime;
