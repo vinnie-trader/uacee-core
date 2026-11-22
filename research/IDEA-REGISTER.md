@@ -8,6 +8,7 @@
 | IDEA-002 | Standalone CI anomaly diagnosis product | RESEARCH BACKLOG | Demonstrated customer demand |
 | IDEA-003 | Human + AI vs solo effectiveness evaluation | RESEARCH BACKLOG | Verified oracle and task methodology |
 | IDEA-004 | External benchmark intelligence adapters | RESEARCH BACKLOG | After first FROM→TO report |
+| IDEA-005 | Bounded autonomous milestone orchestration ([RESEARCH-005](./RESEARCH-005-ORCHESTRATION-AUTONOMY.md)) | RESEARCH BACKLOG | After multiple verified human-governed milestone executions |
 
 Each new idea records: date, origin, problem, user, scope classification, evidence, potential benefit, required experiment, dependencies and review trigger.
 
