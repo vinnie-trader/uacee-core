@@ -10,7 +10,8 @@
   "scripts": {
     "validate:profile": "tsx src/cli/validate-profile.ts",
     "test": "node --import tsx --test tests/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "preflight:profile": "tsx src/cli/preflight-profile.ts"
   },
   "dependencies": {
     "ajv": "8.17.1",
