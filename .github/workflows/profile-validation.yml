@@ -38,7 +38,7 @@ jobs:
       - name: Assert planning profile is BLOCKED by semantic preflight
         run: |
           set +e
-          npm run preflight:profile -- examples/evaluation-profile.template.json > preflight-result.json
+          node --import tsx src/cli/preflight-profile.ts examples/evaluation-profile.template.json > preflight-result.json
           status=$?
           set -e
           cat preflight-result.json
