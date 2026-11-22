@@ -8,7 +8,7 @@ export type InferenceRequest = {
 };
 export type InferenceEvidence =
   | { ok: true; status: 'SMOKE_COMPLETED_NOT_EVALUATED'; modelRequested: string;
-      modelReturned: string; text: string; elapsedMs: number;
+      modelReturned: string; text: string; finishReason: 'stop'; elapsedMs: number;
       usage: { promptTokens?: number; completionTokens?: number; totalTokens?: number } }
   | { ok: false; status: 'BLOCKED'; code: string; elapsedMs: number };
 
@@ -26,7 +26,7 @@ function count(v: unknown): number | undefined {
   return typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? v : undefined;
 }
 function validResponse(v: unknown): v is {
-  model: string; choices: { message: { role: string; content: string } }[];
+  model: string; choices: { finish_reason: string; message: { role: string; content: string } }[];
   usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
 } {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
@@ -83,18 +83,31 @@ export async function smokeInference(request: InferenceRequest): Promise<Inferen
     let value: unknown;
     try { value = JSON.parse(Buffer.concat(parts).toString('utf8')); }
     catch { return blocked('RESPONSE_INVALID'); }
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      const rawChoices = (value as Record<string, unknown>).choices;
+      if (Array.isArray(rawChoices) && rawChoices.length === 1) {
+        const rawChoice = rawChoices[0] as Record<string, unknown> | null;
+        if (rawChoice && rawChoice.finish_reason === 'length')
+          return blocked('INCOMPLETE_GENERATION');
+      }
+    }
     if (!validResponse(value)) return blocked('RESPONSE_INVALID');
+    if (value.choices[0].finish_reason !== 'stop') return blocked('COMPLETION_UNVERIFIED');
     if (value.model !== request.modelId) return blocked('MODEL_MISMATCH');
     const u = value.usage;
     return {
       ok: true, status: 'SMOKE_COMPLETED_NOT_EVALUATED',
       modelRequested: request.modelId, modelReturned: value.model,
-      text: value.choices[0].message.content, elapsedMs: Math.round(performance.now() - started),
+      finishReason: 'stop', text: value.choices[0].message.content, elapsedMs: Math.round(performance.now() - started),
       usage: {
         ...(count(u?.prompt_tokens) !== undefined ? { promptTokens: count(u?.prompt_tokens) } : {}),
         ...(count(u?.completion_tokens) !== undefined ? { completionTokens: count(u?.completion_tokens) } : {}),
         ...(count(u?.total_tokens) !== undefined ? { totalTokens: count(u?.total_tokens) } : {})
       }
     };
-  } catch { return blocked('REQUEST_UNAVAILABLE'); }
+  } catch (error) {
+    if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError'))
+      return blocked('REQUEST_TIMEOUT');
+    return blocked('REQUEST_UNAVAILABLE');
+  }
 }
