@@ -1,6 +1,15 @@
 # UACEE Core — Component catalogue
-**SCRUM-41 / CED-001 | v0.1 | 24 November 2026 | Proposed documentation**
-Companion: [Master architecture overview](ARCHITECTURE-OVERVIEW.md). Source baseline: 317ec5b04961df40bb7df716d56dfa291b59fb91. Status I = implemented at baseline; A = approved requirement; P = proposed/outstanding; D = deferred. IDs below are proposed documentation identifiers, not runtime identifiers.
+**SCRUM-41 / CED-001 | v0.2 | 24 November 2026 | Proposed documentation**
+Companion: [Master architecture overview](ARCHITECTURE-OVERVIEW.md). Source baseline: 317ec5b04961df40bb7df716d56dfa291b59fb91. Status annotations are shorthand only. Implementation, governance and assurance are independent; the explicit matrix below controls interpretation. IDs below are proposed documentation identifiers, not runtime identifiers.
+
+## Independent status matrix
+| Component IDs | Implementation | Governance | Assurance |
+|---|---|---|---|
+| 001–009 | Implemented at pinned source baseline | Existing merged code; acceptance scope varies by Jira item | Recorded CI; operator-reported live discovery/inference for 003–004 only |
+| 010 | Not implemented | Existing UI requirement; deferred | No implementation evidence |
+| 011–015 | Not implemented | Proposed or outstanding scope; specific work orders and design approval required | No implementation evidence |
+| MARATHON / human governance | Not a runtime component | Established coordination / human authority | Jira creation verified; not scientific assurance |
+The table deliberately does not infer approval or eligibility from implementation, tests or a merged document.
 
 ## Implemented components
 | ID / responsibility | Inputs → outputs / dependencies | Source and tests | Specification / work |
@@ -40,11 +49,17 @@ Companion: [Master architecture overview](ARCHITECTURE-OVERVIEW.md). Source base
 
 No proposed component has an implemented source/test path yet. Do not invent one. UACEE's existing handover permits eventual CONDITIONAL GO; consolidated v0.3 proposes a narrower advisory taxonomy. Resolve during SCRUM-42, not in this catalogue. Committee release decisions remain separate.
 
+## CED-F001/F002 — Formal evaluation admission versus existing APIs
+A candidate ERP must pass scoped, authenticated human approval bound to exact content before it becomes an approved immutable ERP. Core independently verifies integrity, authority, current eligibility/revocation, approved workload, oracle and applicable mandatory policy; failure or unknown required evidence blocks admission. Passing admission is not run authority: a separately authorised RWO and pinned ECM are required. Candidate experimental runs are separately scoped, never formal release evidence by default. Existing validateProfile/preflightProfile APIs and separately invoked discovery/smoke commands do not implement this admission workflow. scoreExactFixture takes fixture and inference evidence; rescoreRecordedExactFixture takes the fixture, recorded inference and policy choices, not simply an EvaluationRecord. Provenance wrapping additionally requires declared metadata. No automatic invocation is implied.
+
 ## Cross-cutting controls and dependencies
-- Human authority, PROGRESS-001, DEFECT-001 and learning-first workflow: [governance](../governance), [handover](../ops/UACEE-RESUME.md), [knowledge bank](../knowledge-bank). AEGIS consolidated specification pending.
+- Human authority, PROGRESS-001, DEFECT-001 and learning-first workflow: [governance](../governance), [handover](../ops/UACEE-RESUME.md), [knowledge bank](../knowledge-bank). AEGIS consolidated specification pending; applicable safeguards cover all responsibilities, not only approval: input/oracle validation, admission, execution, evidence preservation, reporting and release. Mandatory failures block progression; human approval cannot waive them.
 - Research Lab interfaces are proposed; Core has no live CHRONOS dependency. METRON and MNEMOSYNE are proposed logical responsibilities, not deployed services.
 - MARATHON: [SCRUM-40](https://uacee.atlassian.net/browse/SCRUM-40); maps maintained under [SCRUM-41](https://uacee.atlassian.net/browse/SCRUM-41). No new implementation or merge permission.
 - D: RAG, GraphRAG, universal platform and app generation remain parked. Preserve existing [idea register](../research/IDEA-REGISTER.md) identifiers.
+
+## Documentation review provenance
+Core PR #11 merged at 6a38d564cf56f81c9da55f6f94620df37102515a, founder confirmed. Research PR #4 likewise confirmed. Research PR #3 subsequently observed merged at ff77c1058ec2a311ed08b15008be0cf2a0d2ad9a with unchanged head; human confirmation pending at authoring. No consolidated v0.3 approval inferred. CED-F001–008 review record: SCRUM-41. Existing CI push-path omissions remain open; no CI edits.
 
 ## Maintenance checklist
 For each material component change record actual source and test references, Jira acceptance criteria, pinned commit/run evidence, functional dependencies, status, limitations and outstanding independent review. Update both maps and catalogue; distinguish actual inference from synthetic tests. Link PR for human review; never merge without explicit approval. No new test or runtime execution was performed to create this document.

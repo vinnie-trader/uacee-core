@@ -1,9 +1,10 @@
 # UACEE — Master architecture overview
-**CED-001 / SCRUM-41 | v0.1 | 24 November 2026 | Documentation candidate for committee review**
+**CED-001 / SCRUM-41 | v0.2 | 24 November 2026 | Documentation candidate for committee review**
 
 Mission: independently evaluate whether a TO model/runtime/hardware configuration can replace FROM for a defined workload. UACEE is the sole active product. MARATHON coordinates delivery; it is not runtime software. [PROGRESS-001](../governance/PROGRESS-RULE.md) remains authoritative; proposed dual-track refinement is not approved.
 
-## Evidence and status legend
+## Evidence and status legend (independent dimensions)
+For each responsibility, distinguish implementation (implemented / not implemented / not applicable), governance (agreed direction / merged documentation / proposed / deferred / unresolved) and assurance (recorded CI / operator reported / not verified). A and P annotations below describe governance or future scope, not software state. No merged document alone confers scientific acceptance.
 - **I — Implemented:** source exists at pinned Core main; recorded CI succeeded. Not production readiness.
 - **A — Approved scope/documentation:** human-agreed direction or merged requirements, not implemented or acceptance-tested.
 - **P — Proposed:** candidate design or outstanding capability, including consolidated CHRONOS v0.3.
@@ -15,14 +16,14 @@ Governance, implementation and scientific assurance are separate dimensions. A m
 |---|---|
 | Core main | [317ec5b04961df40bb7df716d56dfa291b59fb91](https://github.com/vinnie-trader/uacee-core/tree/317ec5b04961df40bb7df716d56dfa291b59fb91) |
 | Core CI | [45277457814](https://github.com/vinnie-trader/uacee-core/actions/runs/45277457814), successful typecheck, unit tests, structural validation and blocked planning-profile assertion |
-| Research main | [7ac69f405a1bf630c6a7ec9645f7d66b0298d6ce](https://github.com/vinnie-trader/uacee-research/tree/7ac69f405a1bf630c6a7ec9645f7d66b0298d6ce), governance and UX documentation only |
-| CHRONOS draft | [PR #3](https://github.com/vinnie-trader/uacee-research/pull/3), open head 8e7f1f98060f30482fe6c3ced3d18e1c7e6939fe, v0.2 |
+| Research historical baseline | [7ac69f405a1bf630c6a7ec9645f7d66b0298d6ce](https://github.com/vinnie-trader/uacee-research/tree/7ac69f405a1bf630c6a7ec9645f7d66b0298d6ce), governance and UX documentation only |
+| CHRONOS draft | [PR #3](https://github.com/vinnie-trader/uacee-research/pull/3), merged at ff77c1058ec2a311ed08b15008be0cf2a0d2ad9a, unchanged head 8e7f1f98060f30482fe6c3ced3d18e1c7e6939fe, v0.2; merge authority reconciliation pending; v0.3 not approved |
 | Delivery | [MARATHON SCRUM-40](https://uacee.atlassian.net/browse/SCRUM-40), [CED-001 SCRUM-41](https://uacee.atlassian.net/browse/SCRUM-41), [CED-002 SCRUM-42](https://uacee.atlassian.net/browse/SCRUM-42) |
 
 ## Top-to-bottom logical responsibility map
 ```mermaid
 flowchart TD
-  H["Human committee: final accountable authority [A]"]
+  H["Committee review; human final accountable authority [A]"]
   G["AEGIS: mandatory safeguards [A principles / P consolidated controls]"]
   M["MARATHON: Jira delivery coordination [A]"]
   H --> G
@@ -44,23 +45,31 @@ flowchart TD
   end
   H -. scoped review .-> C
   C --> ERP["Candidate evaluation release package [P]"]
-  H -. separate approval .-> ERP
+  ERP --> AP{"Scoped human approval and exact digest verified? [P]"}
+  H -. accountable authorisation .-> AP
+  AP -->|Yes| AE["Approved immutable ERP [P]"]
+  AP -->|No or unknown| HOLD["Blocked / review required [P]"]
   subgraph K["Core — independent evaluation boundary"]
     A["Profile schema and semantic preflight [I]"]
     B["LM Studio discovery and bounded inference [I]"]
     F["Exact-answer oracle, retrospective scoring, provenance [I]"]
-    X["Independent package admission, paired runs, code benchmarks [P]"]
+    AD{"Independent Core admission: integrity, authority, oracle, eligibility? [P]"}
+    X["Separately authorised execution: pinned ECM, paired runs, code benchmarks [P]"]
     Y["Statistical/risk comparison and advisory reporting [P]"]
     A -. operator-controlled workflow .-> B
     B --> F
     X --> Y
     F -. evidence building blocks .-> X
   end
-  ERP --> X
+  AE --> AD
+  AD -->|Pass; separate run authority| X
+  AD -->|Fail or unknown| HOLD
   Y --> D["Human decision: separate from recommendation [A principle / P workflow]"]
   Y -. candidate feedback .-> C
-  G -. applies across .-> R
-  G -. applies across .-> K
+  G -. governs every Research responsibility .-> R
+  G -. governs admission, execution and reporting .-> K
+  G -. mandatory gate .-> AP
+  G -. mandatory gate .-> AD
   M -. coordinates .-> R
   M -. coordinates .-> K
   Z["METRON: measurement / MNEMOSYNE: recovery [P]"]
@@ -78,7 +87,8 @@ flowchart TD
   S["preflightProfile: semantic checks"]
   D["createLmStudioDiscoveryProbes: model/runtime checks"]
   P --> V
-  V --> S
+  P --> S
+  V -. structural validation invoked by preflight .-> S
   D --> S
   S --> R["READY / WARNING / BLOCKED; scoped preflight only"]
   O["Explicit operator authorisation + approved fixture"]
@@ -87,12 +97,16 @@ flowchart TD
   B --> F["InferenceEvidence"]
   F --> Q["scoreExactFixture: deterministic exact-text oracle"]
   O --> Q
+  O -. fixture input .-> T
+  F -. recorded inference input .-> T
   Q --> E["EvaluationRecord: PASS / FAIL / INCONCLUSIVE"]
   E --> H["createProvenanceRecord / verifyProvenanceDigest"]
-  E -. separate retrospective workflow .-> T["rescoreRecordedExactFixture"]
+  E -. retained original judgement; not sole input .-> T["rescoreRecordedExactFixture"]
   H --> Z["Evidence envelope; replacementReady false"]
   T --> U["Separate retrospective judgments; replacementReady false"]
-  R -. no automatic execution link .-> O
+  META["Separate operator workflows; no automatic preflight-to-run transition"]
+  META -. explanatory only .-> R
+  META -. explanatory only .-> O
 ```
 The diagram shows functional relationships, not a single orchestrated CLI. The actual code exposes separate validation, preflight, discovery and smoke CLI commands plus evaluation libraries. Retrospective scoring is a distinct operation on fixture/evidence; the arrow from EvaluationRecord represents the retained original judgement, not its sole API input. Fixture approval fields are declared, not authenticated. Digest checks are not signatures. Preflight READY is not replacement approval. See [component catalogue](COMPONENT-CATALOGUE.md).
 
@@ -109,7 +123,10 @@ The diagram shows functional relationships, not a single orchestrated CLI. The a
 
 Deferred/parked: universal research platform, RAG/GraphRAG, application generation; cloud provisioning and paid inference require separate approval. Neo4j deferral is a proposed revision to current requirements, not an approved waiver. No public release authorised.
 
+## Current documentation baseline and controls
+Refinement bases: Core main [6a38d56](https://github.com/vinnie-trader/uacee-core/tree/6a38d564cf56f81c9da55f6f94620df37102515a), Research main [ff77c10](https://github.com/vinnie-trader/uacee-research/tree/ff77c1058ec2a311ed08b15008be0cf2a0d2ad9a). Core PR #11 and Research PR #4 merges personally confirmed by founder; Research PR #3 merge independently observed, human confirmation pending. No source implementation inferred. AEGIS applies to ingestion, interpretation, promotion, reconciliation, migration, provider selection, package approval, independent admission, execution, reporting, preservation and release; mandatory applicable failures block progression. AI review is advisory, not independent human QA. Candidate experiments require their own scoped RWO and do not constitute formal replacement assessment. See Research component map for R1–R12 traceability (separate documentation PR).
+
 ## Assurance and maintenance
-Evidence: operator reported 74/74 tests on the PR #10 branch; current main CI steps independently retrieved as successful, count not independently rerun. Operator-reported live Qwen smoke is not a paired or code-generation evaluation. No current local checkout or runtime attestation. Existing CI push filter omits src/evaluation/** (PR trigger still exists); report as gap, not fixed here. Handover and Jira status reconciliation remain pending. Preserve existing idea register IDs. Update map and catalogue on material component changes; review against actual pinned source, tests and Jira, and obtain separate merge approval. Mermaid rendered appearance and link navigation require committee/browser review; no new application tests or live inference performed by this documentation change.
+Evidence: operator reported 74/74 tests on the PR #10 branch; current main CI steps independently retrieved as successful, count not independently rerun. Operator-reported live Qwen smoke is not a paired or code-generation evaluation. No current local checkout or runtime attestation. Existing CI push filter omits src/evaluation/** and src/adapters/** (PR trigger still exists); report as gap, not fixed here. Handover and Jira status reconciliation remain pending. Preserve existing idea register IDs. Update map and catalogue on material component changes; review against actual pinned source, tests and Jira, and obtain separate merge approval. Mermaid rendered appearance and link navigation require committee/browser review; no new application tests or live inference performed by this documentation change.
 
 LTH — Loyalty · Truth · Honour
