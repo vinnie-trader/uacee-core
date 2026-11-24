@@ -1,6 +1,6 @@
 # UACEE — Session handover / resume protocol
 
-**Updated:** 22 November 2026  
+**Updated:** 24 November 2026  
 **Purpose:** A durable starting point for new ChatGPT conversations. **Not a replacement** for freshly checking Jira, GitHub and CI.  
 **Project:** Universal AI Code Evaluation Engine (UACEE)  
 **Repository:** https://github.com/vinnie-trader/uacee-core  
@@ -17,23 +17,24 @@ UACEE independently evaluates whether a proposed **TO** model/runtime/hardware c
 - Jira: tickets, scope, owners, status, acceptance criteria.
 - GitHub: code, specs, unit tests, PRs, CI run evidence, learning and research records.
 - ChatGPT Project: working conversations, project-level instructions and reference files; memory is helpful but not a substitute for these authoritative sources.
-- Keep the [Learning Journal](../learning/README.md) and [Knowledge Bank](../knowledge-bank/README.md) (the latter may still be in a pending PR) current.
+- Keep the [Learning Journal](../learning/README.md) and [Knowledge Bank](../knowledge-bank/README.md)  current.
 
 ## Milestones verified before this handover
 
 - **SCRUM-9 Done** — JSON Schema structural profile validator. GitHub PR #1 merged; post-merge CI https://github.com/vinnie-trader/uacee-core/actions/runs/44967691143.
 - **SCRUM-10 Done** — fail-closed semantic preflight READY/WARNING/BLOCKED and deterministic tests. PR #2 merged; post-merge CI https://github.com/vinnie-trader/uacee-core/actions/runs/44968560938.
 - **SCRUM-12 Done** — read-only loopback LM Studio model discovery, HTTP mock-server tests and discovery CLI. PR #3 merged; post-merge CI https://github.com/vinnie-trader/uacee-core/actions/runs/44969491262. Founder personally reported real Mac LM Studio `runtimeReachable:true`, `modelFound:true`, `executionReady:false`, `DISCOVERED_NOT_READY` for `qwen3.5-4b-mlx`. These are user-reported terminal results, documented in Jira; model revision/hardware/oracle have **not** been independently verified.
-- **Knowledge Bank:** documentation PR #4 https://github.com/vinnie-trader/uacee-core/pull/4 created with four foundational quiz questions and separate answer key. **Check live PR status; not approved/merged at time of writing.**
+- **Knowledge Bank:** documentation PR #4 https://github.com/vinnie-trader/uacee-core/pull/4 created with four foundational quiz questions and separate answer key. Merged; recheck live state at session start.
 
-## Current milestone: SCRUM-13
-
-[Jira SCRUM-13](https://uacee.atlassian.net/browse/SCRUM-13): opt-in bounded local inference smoke test. Working branch `SCRUM-13-controlled-inference`. Scope: localhost-only `POST /v1/chat/completions`, fixed limited request, deterministic mock HTTP tests, model-ID matching, latency/token evidence, refusal/error paths. A successful smoke test proves neither execution readiness nor FROM→TO suitability. **Check live Jira / PR / CI; branch status can change after this note.**
-
+## Current milestone: CED-WO-001 / SCRUM-7
+Core main at preparation: ab499d7a2dbda37df589a5f080b2b811c0c57b8c (PR14 merged with explicit founder approval). PR14 exact-head CI 45500667628 passed; no main-SHA run found. Research main 9a4e10312088bc8a56b7f7374742ee0625df7a19, documentation only. See [CED-001 reconciliation](../docs/CED-001-RECONCILIATION.md) and [paired design](../docs/CED-WO-001-PAIRED-EVALUATION-DESIGN.md). CED-002 D01–D06 decisions recorded [SCRUM-42](https://uacee.atlassian.net/browse/SCRUM-42?focusedCommentId=10036); D05 retains Neo4j POC. SCRUM-36 foundation acceptance deferred, not waived. No application implementation authority yet.
+AUTONOMY-001 v0.2 adopted; [AUT-GRANT-001](../governance/AUT-GRANT-001.md) inactive. Supervised L1 only, every PR requires explicit founder approval of exact head and reviewed base. L1.5 inactive, L2 blocked; no self-authorisation. [MARATHON merge evidence](https://uacee.atlassian.net/browse/SCRUM-40?focusedCommentId=10037). Main unprotected. No unattended workflows.
+SCRUM-13 remains In Review; prior operator-reported Qwen inference is not independent attestation or paired evidence. LM Studio closed by operator; synthetic next slice requires no model runtime. PE01–18 unexecuted; founder oracle/acceptance and three-file scope approval pending. Postmerge CI: human workflow_dispatch on main while actual merge SHA is current; verify exact SHA and successful jobs before recording assurance. Do not confuse PR CI with main CI.
+ 
 ## Current limitations and future work
 
 - Actual hardware fit/context/provenance attestation, authoritative fixture rights and independent oracle verification remain unsatisfied.
-- Real LM Studio inference on founder's Mac not yet witnessed for SCRUM-13.
+- Prior live inference operator-reported only; no fresh local checkout/runtime verification.
 - Comparative benchmark execution, evidence capture and formal comparative decision remain future milestones under SCRUM-7 / SCRUM-8.
 - No autonomous workflows are running. ChatGPT operates session by session with human approval.
 
@@ -49,4 +50,4 @@ UACEE independently evaluates whether a proposed **TO** model/runtime/hardware c
 
 ## Resume prompt for a new conversation
 
-> Resume UACEE engineering. Read `ops/UACEE-RESUME.md` from the `vinnie-trader/uacee-core` GitHub repository, then verify live Jira SCRUM-13 and GitHub PR/CI state. Apply PROGRESS-001 and our Learning-First workflow: first recap completed milestones, ask 3–5 questions with explanations, then continue the next approved milestone. Use What → Why → How → Evidence → Reflection. Keep Jira authoritative for work, GitHub authoritative for code, and never claim a mocked test is real model evidence. Do not merge without my explicit approval.
+> Resume UACEE engineering. Read `ops/UACEE-RESUME.md` from the `vinnie-trader/uacee-core` GitHub repository, then verify live Jira SCRUM-40/41/42/7/13/36 and GitHub PR/CI state. Apply PROGRESS-001 and our Learning-First workflow: first recap completed milestones, ask 3–5 questions with explanations, then continue the next approved milestone. Use What → Why → How → Evidence → Reflection. Keep Jira authoritative for work, GitHub authoritative for code, and never claim a mocked test is real model evidence. Do not merge without my explicit approval.
