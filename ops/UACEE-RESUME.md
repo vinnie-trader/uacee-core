@@ -1,6 +1,6 @@
 # UACEE — Session handover / resume protocol
 
-**Updated:** 24 November 2026  
+**Updated:** 25 November 2026 — AS-001 delivery
 **Purpose:** A durable starting point for new ChatGPT conversations. **Not a replacement** for freshly checking Jira, GitHub and CI.  
 **Project:** Universal AI Code Evaluation Engine (UACEE)  
 **Repository:** https://github.com/vinnie-trader/uacee-core  
@@ -26,15 +26,22 @@ UACEE independently evaluates whether a proposed **TO** model/runtime/hardware c
 - **SCRUM-12 Done** — read-only loopback LM Studio model discovery, HTTP mock-server tests and discovery CLI. PR #3 merged; post-merge CI https://github.com/vinnie-trader/uacee-core/actions/runs/44969491262. Founder personally reported real Mac LM Studio `runtimeReachable:true`, `modelFound:true`, `executionReady:false`, `DISCOVERED_NOT_READY` for `qwen3.5-4b-mlx`. These are user-reported terminal results, documented in Jira; model revision/hardware/oracle have **not** been independently verified.
 - **Knowledge Bank:** documentation PR #4 https://github.com/vinnie-trader/uacee-core/pull/4 created with four foundational quiz questions and separate answer key. Merged; recheck live state at session start.
 
-## Current milestone: CED-WO-001 / SCRUM-7
-Core main at preparation: ab499d7a2dbda37df589a5f080b2b811c0c57b8c (PR14 merged with explicit founder approval). PR14 exact-head CI 45500667628 passed; no main-SHA run found. Research main 9a4e10312088bc8a56b7f7374742ee0625df7a19, documentation only. See [CED-001 reconciliation](../docs/CED-001-RECONCILIATION.md) and [paired design](../docs/CED-WO-001-PAIRED-EVALUATION-DESIGN.md). CED-002 D01–D06 decisions recorded [SCRUM-42](https://uacee.atlassian.net/browse/SCRUM-42?focusedCommentId=10036); D05 retains Neo4j POC. SCRUM-36 foundation acceptance deferred, not waived. No application implementation authority yet.
-AUTONOMY-001 v0.2 adopted; [AUT-GRANT-001](../governance/AUT-GRANT-001.md) inactive. Supervised L1 only, every PR requires explicit founder approval of exact head and reviewed base. L1.5 inactive, L2 blocked; no self-authorisation. [MARATHON merge evidence](https://uacee.atlassian.net/browse/SCRUM-40?focusedCommentId=10037). Main unprotected. No unattended workflows.
-SCRUM-13 remains In Review; prior operator-reported Qwen inference is not independent attestation or paired evidence. LM Studio closed by operator; synthetic next slice requires no model runtime. PE01–18 unexecuted; founder oracle/acceptance and three-file scope approval pending. Postmerge CI: human workflow_dispatch on main while actual merge SHA is current; verify exact SHA and successful jobs before recording assurance. Do not confuse PR CI with main CI.
+## Current milestone: AS-001 delivery / SCRUM-7 — stop for G2
+
+Founder explicitly approved AS-001 G1, AC1–AC7 and bounded autonomous local engineering in the delivery conversation. Implementation, tests, documentation and local commits are authorised for that sprint. G2 independent acceptance and G3 merge authorisation remain unapproved. This session instruction does not activate [AUT-GRANT-001](../governance/AUT-GRANT-001.md), L1.5/L2, unattended workflows, standing merge rights or future sprint work. Stop at delivery; no push, merge, deploy, paid services, live model execution, system-runtime/dependency changes, branch protection changes or automatic Jira closure.
+
+Branch: `feat/ced-wo-001-synthetic-paired-evaluation`. CED-WO-001 baseline `b90c92230f9394b73fb6f192a7c98fe89839a74e` follows implementation `d070a186b56c17ec2535b69d5e696b85cc442a62`. AS-001 implementation commit `bcd1ccbf991da32d901139d39e9ae45186d8ec6e`; the subsequent documentation/evidence commit and final exact delivery head are identified in the accompanying delivery message and local Git history. [Phase C report](../docs/AS-001-DELIVERY.md), [AC/IA/PE traceability and G2 checklist](../docs/AS-001-ASSURANCE.md), [verification manifest](../docs/evidence/AS-001/verification.json).
+
+Phase A `git fetch --no-prune origin` succeeded; clean branch was two commits ahead of remote main `82cc8c9417270d38ff23a1b850528ac3f60d0f44`. GitHub returned no open Core PRs and main unprotected. PR15 exact-head CI [45501795538](https://github.com/vinnie-trader/uacee-core/actions/runs/45501795538) succeeded; main-SHA query returned zero runs. Sprint commits remain local, with no remote CI claimed. Historical Research baseline `9a4e10312088bc8a56b7f7374742ee0625df7a19` was not refreshed in this sprint. Always refresh applicable sources before further authorised work.
+
+Local baseline 110/110 and delivered suite 122/122 passed; typecheck passed on Node 24.21.0. Initial restricted baseline run had 21 loopback EPERM failures, all resolved by rerunning with permission; [history](../docs/evidence/AS-001/environment-history.json) preserves that distinction. Node 22 execution remains unverified; no runtime was installed. CLI/network checks are synthetic and bounded, not independent QA certification. PE01–18 and IA01–07 regressions pass locally; independent finding closure remains pending.
+
+SCRUM-13 remains In Review; prior operator-reported Qwen smoke and EXACT-002 strict FAIL are preserved, not paired evidence or readiness. CED-002 D01–D06 decisions remain in [SCRUM-42](https://uacee.atlassian.net/browse/SCRUM-42?focusedCommentId=10036); D05 retains the real Neo4j POC and SCRUM-36 foundation acceptance is deferred, not waived. CHRONOS v0.3 and integrated MVP acceptance remain outstanding. After any separately authorised merge, verify CI on the actual merge SHA; PR CI is not postmerge CI.
  
 ## Current limitations and future work
 
 - Actual hardware fit/context/provenance attestation, authoritative fixture rights and independent oracle verification remain unsatisfied.
-- Prior live inference operator-reported only; no fresh local checkout/runtime verification.
+- Prior live inference operator-reported only; current local code/tests verified, live model/runtime/hardware attestation not repeated.
 - Comparative benchmark execution, evidence capture and formal comparative decision remain future milestones under SCRUM-7 / SCRUM-8.
 - No autonomous workflows are running. ChatGPT operates session by session with human approval.
 
@@ -42,7 +49,7 @@ SCRUM-13 remains In Review; prior operator-reported Qwen inference is not indepe
 
 1. Read this handover and **verify live** Jira and GitHub statuses rather than trusting the snapshot.
 2. Give an honest concise recap: What, Why, How, Evidence, outstanding risks.
-3. Ask 3–5 learner questions drawn from the [Knowledge Bank](../knowledge-bank/README.md), and explain mistaken answers without treating quizzes as professional competence tests.
+3. For supervised learning sessions, ask 3–5 questions drawn from the [Knowledge Bank](../knowledge-bank/README.md), without treating quizzes as competence tests. AS-001's explicit autonomous G1 scope used a [learning note](../learning/LEARN-005-SYNTHETIC-EVIDENCE.md) and proposed questions without interrupting delivery for a quiz; no learner answers or scores were fabricated.
 4. Introduce the next engineering concept and ask the human for architectural decisions only where necessary.
 5. Implement on a ticket-linked branch, test through CI, produce a PR for human review; do **not** merge without explicit user approval.
 6. On human-approved merge, verify CI on the **actual main merge SHA**, record evidence in Jira, then close the ticket if acceptance is met.
@@ -50,4 +57,4 @@ SCRUM-13 remains In Review; prior operator-reported Qwen inference is not indepe
 
 ## Resume prompt for a new conversation
 
-> Resume UACEE engineering. Read `ops/UACEE-RESUME.md` from the `vinnie-trader/uacee-core` GitHub repository, then verify live Jira SCRUM-40/41/42/7/13/36 and GitHub PR/CI state. Apply PROGRESS-001 and our Learning-First workflow: first recap completed milestones, ask 3–5 questions with explanations, then continue the next approved milestone. Use What → Why → How → Evidence → Reflection. Keep Jira authoritative for work, GitHub authoritative for code, and never claim a mocked test is real model evidence. Do not merge without my explicit approval.
+> Resume UACEE AS-001 at its delivery boundary. Read the local handover, AS-001 delivery report, assurance matrix and exact-head Git evidence; verify remote/Jira state read-only. G2 and G3 are pending. Do not start another sprint or push/merge/deploy without explicit authority. Preserve scientific obligations and distinguish synthetic tests from real execution. Keep Jira authoritative for work and Git authoritative for implementation evidence. Report the current gate honestly.

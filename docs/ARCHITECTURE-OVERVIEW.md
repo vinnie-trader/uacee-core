@@ -1,11 +1,13 @@
 # UACEE — Master architecture overview
-**CED-001 / SCRUM-41 | v0.2 | 24 November 2026 | Documentation candidate for committee review**
+**CED-001 / SCRUM-41; AS-001 | v0.3 local reconciliation | 25 November 2026 | Independent review pending**
 
-Mission: independently evaluate whether a TO model/runtime/hardware configuration can replace FROM for a defined workload. UACEE is the sole active product. MARATHON coordinates delivery; it is not runtime software. [PROGRESS-001](../governance/PROGRESS-RULE.md) remains authoritative; proposed dual-track refinement is not approved.
+Mission: independently evaluate whether a TO model/runtime/hardware configuration can replace FROM for a defined workload. UACEE is the sole active product. MARATHON coordinates delivery; it is not runtime software. [PROGRESS-001](../governance/PROGRESS-RULE.md) remains authoritative. CED-002 approved bounded synthetic progress; AS-001 G1 authorises the present synthetic delivery slice, not scientific or integrated acceptance.
+
+AS-001 local implementation: `bcd1ccbf991da32d901139d39e9ae45186d8ec6e`, based on CED-WO-001 `b90c92230f9394b73fb6f192a7c98fe89839a74e`. Fresh Phase A fetch found remote main `82cc8c9417270d38ff23a1b850528ac3f60d0f44` and no open Core PRs. No sprint changes have been pushed. Local implementation status below supersedes historical snapshot statements; historical remote CI is not evidence for the local implementation. [Sprint report](AS-001-DELIVERY.md), [traceability](AS-001-ASSURANCE.md).
 
 ## Evidence and status legend (independent dimensions)
 For each responsibility, distinguish implementation (implemented / not implemented / not applicable), governance (agreed direction / merged documentation / proposed / deferred / unresolved) and assurance (recorded CI / operator reported / not verified). A and P annotations below describe governance or future scope, not software state. No merged document alone confers scientific acceptance.
-- **I — Implemented:** source exists at pinned Core main; recorded CI succeeded. Not production readiness.
+- **I — Implemented:** source exists at the indicated baseline; distinguish historical main/CI from current local tests. Not production readiness.
 - **A — Approved scope/documentation:** human-agreed direction or merged requirements, not implemented or acceptance-tested.
 - **P — Proposed:** candidate design or outstanding capability, including consolidated CHRONOS v0.3.
 - **D — Deferred/parked:** not authorised for immediate implementation. Where an existing requirement conflicts with proposed deferral, the existing requirement stands until separately amended.
@@ -54,7 +56,7 @@ flowchart TD
     B["LM Studio discovery and bounded inference [I]"]
     F["Exact-answer oracle, retrospective scoring, provenance [I]"]
     AD{"Independent Core admission: integrity, authority, oracle, eligibility? [P]"}
-    X["Separately authorised execution: pinned ECM, paired runs, code benchmarks [P]"]
+    X["Separately authorised execution: pinned ECM, live paired runs, code benchmarks [P]"]
     Y["Statistical/risk comparison and advisory reporting [P]"]
     A -. operator-controlled workflow .-> B
     B --> F
@@ -100,6 +102,9 @@ flowchart TD
   O -. fixture input .-> T
   F -. recorded inference input .-> T
   Q --> E["EvaluationRecord: PASS / FAIL / INCONCLUSIVE"]
+  SYN["Fixed scripted inputs + synthetic plan [I local]"] --> PAIR["runSyntheticPair: pure sequential FROM/TO [I local]"]
+  DEMO["Synthetic CLI: seven fixed scenarios [I local]"] --> PAIR
+  PAIR --> SE["SYNTHETIC_TEST evidence + pinned readback; replacementReady false"]
   E --> H["createProvenanceRecord / verifyProvenanceDigest"]
   E -. retained original judgement; not sole input .-> T["rescoreRecordedExactFixture"]
   H --> Z["Evidence envelope; replacementReady false"]
@@ -108,7 +113,7 @@ flowchart TD
   META -. explanatory only .-> R
   META -. explanatory only .-> O
 ```
-The diagram shows functional relationships, not a single orchestrated CLI. The actual code exposes separate validation, preflight, discovery and smoke CLI commands plus evaluation libraries. Retrospective scoring is a distinct operation on fixture/evidence; the arrow from EvaluationRecord represents the retained original judgement, not its sole API input. Fixture approval fields are declared, not authenticated. Digest checks are not signatures. Preflight READY is not replacement approval. See [component catalogue](COMPONENT-CATALOGUE.md).
+The diagram shows functional relationships, not a single live pipeline. The actual code exposes separate validation, preflight, discovery and smoke CLI commands plus evaluation libraries. AS-001 adds a synthetic-only CLI using the pure paired coordinator and existing scorer/provenance functions, with no preflight-to-live transition. Retrospective scoring is a distinct operation on fixture/evidence; the arrow from EvaluationRecord represents the retained original judgement, not its sole API input. Fixture approval fields are declared, not authenticated. Digest checks are not signatures. Preflight READY is not replacement approval. See [component catalogue](COMPONENT-CATALOGUE.md).
 
 ## Delivery boundaries
 | Milestone | Jira | State |
@@ -116,7 +121,7 @@ The diagram shows functional relationships, not a single orchestrated CLI. The a
 | Baseline maps and reconciliation | SCRUM-41 | Documentation candidate; reconciliation pending |
 | MVP scope and architecture | SCRUM-42,14,22,36 | Pending committee decisions |
 | Scientific foundation | SCRUM-22,23,24,37 | Outstanding |
-| Paired evaluation | SCRUM-7,13 | Proposed next slice; no implementation approval |
+| Paired evaluation | SCRUM-7,13 | Synthetic coordinator and CLI implemented locally under CED-WO-001 / AS-001 G1; G2 pending; live paired execution outstanding |
 | First critical research journey | SCRUM-24,26,37 | Outstanding |
 | Visualisation | SCRUM-21,27,35 | Requirements merged; POC and browser acceptance outstanding |
 | Integrated acceptance | SCRUM-43,7,8,35,36 | Outstanding |
@@ -127,6 +132,6 @@ Deferred/parked: universal research platform, RAG/GraphRAG, application generati
 Refinement bases: Core main [6a38d56](https://github.com/vinnie-trader/uacee-core/tree/6a38d564cf56f81c9da55f6f94620df37102515a), Research main [ff77c10](https://github.com/vinnie-trader/uacee-research/tree/ff77c1058ec2a311ed08b15008be0cf2a0d2ad9a). Core PR #11 and Research PR #4 merges personally confirmed by founder; Research PR #3 merge independently observed, human confirmation pending. No source implementation inferred. AEGIS applies to ingestion, interpretation, promotion, reconciliation, migration, provider selection, package approval, independent admission, execution, reporting, preservation and release; mandatory applicable failures block progression. AI review is advisory, not independent human QA. Candidate experiments require their own scoped RWO and do not constitute formal replacement assessment. See Research component map for R1–R12 traceability (separate documentation PR).
 
 ## Assurance and maintenance
-Evidence: operator reported 74/74 tests on the PR #10 branch; current main CI steps independently retrieved as successful, count not independently rerun. Operator-reported live Qwen smoke is not a paired or code-generation evaluation. No current local checkout or runtime attestation. Existing CI push filter omits src/evaluation/** and src/adapters/** (PR trigger still exists); report as gap, not fixed here. Handover and Jira status reconciliation remain pending. Preserve existing idea register IDs. Update map and catalogue on material component changes; review against actual pinned source, tests and Jira, and obtain separate merge approval. Mermaid rendered appearance and link navigation require committee/browser review; no new application tests or live inference performed by this documentation change.
+Historical evidence: operator reported 74/74 tests on PR10; historical main CI was retrieved as successful. AS-001 freshly verified the local baseline at 110/110 and the extended suite at 122/122, with typecheck passing on Node 24.21.0. [Evidence](evidence/AS-001/verification.json) distinguishes source commits and environment restrictions. Operator-reported live Qwen smoke/scoring is not paired or code-generation evidence; no live inference was performed in AS-001. Node 22 execution and remote CI on sprint commits remain unverified. The two missing push paths are corrected locally; PR trigger and other checks are preserved. Mermaid browser rendering, Jira lifecycle decisions and independent acceptance remain outstanding. Preserve idea IDs, scientific gates and separate merge approval.
 
 LTH — Loyalty · Truth · Honour
