@@ -5,6 +5,8 @@ on:
     paths:
       - 'src/validation/**'
       - 'src/cli/**'
+      - 'src/evaluation/**'
+      - 'src/adapters/**'
       - 'tests/**'
       - 'schemas/**'
       - 'examples/**'
