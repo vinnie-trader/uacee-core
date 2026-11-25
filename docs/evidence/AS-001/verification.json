@@ -1,0 +1,164 @@
+{
+  "kind": "AS001_LOCAL_ENGINEERING_VERIFICATION",
+  "capturedAt": "2026-11-25T23:18:42.733Z",
+  "implementationCommit": "bcd1ccbf991da32d901139d39e9ae45186d8ec6e",
+  "baselineCommit": "b90c92230f9394b73fb6f192a7c98fe89839a74e",
+  "runtime": {
+    "node": "v24.21.0",
+    "platform": "darwin",
+    "arch": "arm64",
+    "npm": "11.19.0"
+  },
+  "baselineTests": 110,
+  "addedTests": 12,
+  "totalTests": 122,
+  "failed": 0,
+  "skipped": 0,
+  "typecheckExitCode": 0,
+  "fullSuiteEvidence": {
+    "file": "npm-test.txt",
+    "digest": "sha256:6a67a15e6567afc4ba2208a4430ea0b9c836f34f812d91e2c932490e811a289f"
+  },
+  "typecheckEvidence": {
+    "file": "typecheck.txt",
+    "digest": "sha256:9d4087983e962c3d862f78d00405bb913d9159c5332d972edd17e15c2b8bc05c"
+  },
+  "scenarioEvidence": {
+    "file": "scenarios.json",
+    "digest": "sha256:a5ca4e741a181fd88f87f83b8d2ba6d943ed5ae38b07a54b4d8c5be81feb1e25"
+  },
+  "repeatability": [
+    {
+      "scenario": "pass-pass",
+      "processExecutions": 2,
+      "exitCodes": [
+        0,
+        0
+      ],
+      "identicalOutputBytes": true,
+      "pairDigest": "sha256:18f671f1db7710fcf48fc8628f44f2c60f8384cd43b324e88c85f71492af798b",
+      "status": "COMPLETE",
+      "pinnedReadbackValid": true
+    },
+    {
+      "scenario": "pass-fail",
+      "processExecutions": 2,
+      "exitCodes": [
+        0,
+        0
+      ],
+      "identicalOutputBytes": true,
+      "pairDigest": "sha256:c6ce25f15e6f370653e50ee937ccbfb41421b7350bf496526413b8589b75ed8f",
+      "status": "COMPLETE",
+      "pinnedReadbackValid": true
+    },
+    {
+      "scenario": "timeout",
+      "processExecutions": 2,
+      "exitCodes": [
+        0,
+        0
+      ],
+      "identicalOutputBytes": true,
+      "pairDigest": "sha256:3ed57caf73cfe35331e5a784cc57a085f8fc021dd429d2152f290f968f40257c",
+      "status": "INCOMPLETE",
+      "pinnedReadbackValid": true
+    },
+    {
+      "scenario": "integrity-stop",
+      "processExecutions": 2,
+      "exitCodes": [
+        0,
+        0
+      ],
+      "identicalOutputBytes": true,
+      "pairDigest": "sha256:e2a5f571cbdd74e9d1d892e4350cf95490eaa28bf8c448b7a2f0d571adfcd96b",
+      "status": "INCOMPLETE",
+      "pinnedReadbackValid": true
+    },
+    {
+      "scenario": "authority-stop",
+      "processExecutions": 2,
+      "exitCodes": [
+        0,
+        0
+      ],
+      "identicalOutputBytes": true,
+      "pairDigest": "sha256:4966896b56235144712ce9871df8eba4f63298d83ac2c68e56bdcabdb8c3c132",
+      "status": "INCOMPLETE",
+      "pinnedReadbackValid": true
+    },
+    {
+      "scenario": "expired-plan",
+      "processExecutions": 2,
+      "exitCodes": [
+        0,
+        0
+      ],
+      "identicalOutputBytes": true,
+      "pairDigest": "sha256:608ea4991e20d85118e90980c13062ca727bd68dcf47c96c23f0c87410fcf15b",
+      "status": "REJECTED",
+      "pinnedReadbackValid": false
+    },
+    {
+      "scenario": "model-mismatch",
+      "processExecutions": 2,
+      "exitCodes": [
+        0,
+        0
+      ],
+      "identicalOutputBytes": true,
+      "pairDigest": "sha256:91d181716ec780b2aabd3f9c91cf2a87a8d328832c8e206601990992762c13da",
+      "status": "INCOMPLETE",
+      "pinnedReadbackValid": true
+    }
+  ],
+  "npmEntryExitCode": 0,
+  "baselinePreservation": [
+    {
+      "path": "tests/evidence-provenance.test.ts",
+      "preservedExceptApprovedLabel": true
+    },
+    {
+      "path": "tests/exact-evaluator.test.ts",
+      "preservedExceptApprovedLabel": true
+    },
+    {
+      "path": "tests/lmstudio-discovery.test.ts",
+      "preservedExceptApprovedLabel": true
+    },
+    {
+      "path": "tests/lmstudio-preflight-integration.test.ts",
+      "preservedExceptApprovedLabel": true
+    },
+    {
+      "path": "tests/lmstudio-smoke.test.ts",
+      "preservedExceptApprovedLabel": true
+    },
+    {
+      "path": "tests/paired-evaluator.test.ts",
+      "preservedExceptApprovedLabel": true
+    },
+    {
+      "path": "tests/profile-validator.test.ts",
+      "preservedExceptApprovedLabel": true
+    },
+    {
+      "path": "tests/scoring-policies.test.ts",
+      "preservedExceptApprovedLabel": true
+    },
+    {
+      "path": "tests/semantic-preflight.test.ts",
+      "preservedExceptApprovedLabel": true
+    }
+  ],
+  "workflowOnlyApprovedAdditions": true,
+  "excludedCoreAndDependencyFilesUnchanged": true,
+  "node22Execution": "NOT_VERIFIED_NO_INSTALLED_RUNTIME_FOUND",
+  "remoteCIAtImplementationHead": "NOT_RUN_NO_PUSH_AUTHORISED",
+  "independentAcceptance": "PENDING_G2",
+  "mergeAuthorisation": "PENDING_G3",
+  "liveModelExecuted": false,
+  "scientificallyValidated": false,
+  "replacementReady": false
+}

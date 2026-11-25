@@ -1,0 +1,77 @@
+# AS-001 — Assurance traceability and G2 checklist
+
+Status: AI engineering self-review; independent acceptance pending. G1 approval is the founder's explicit AS-001 Sprint Authorisation in the delivery conversation. G2 Independent Acceptance and G3 Merge Authorisation are separate and unapproved. No Jira issue is closed by this document.
+
+Baseline: `b90c92230f9394b73fb6f192a7c98fe89839a74e`, CED-WO-001 assurance-fix commit. The original implementation commit is `d070a186b56c17ec2535b69d5e696b85cc442a62`; their parent is remote main `82cc8c9417270d38ff23a1b850528ac3f60d0f44` as freshly fetched in Phase A. AS-001 implementation commit: `bcd1ccbf991da32d901139d39e9ae45186d8ec6e`.
+
+## Original assurance findings
+
+These are the seven findings represented by the baseline regression names. A standalone original independent assurance report was not available in the inspected repository/Jira records. Passing regressions support the listed corrections; they do not constitute an independent closure decision or prove the absence of other findings.
+
+| Finding | Correction in unchanged paired evaluator | Passing regression in [paired tests](../tests/paired-evaluator.test.ts) | Residual boundary |
+|---|---|---|---|
+| IA-01 | Descriptor-only snapshot rejects accessors and proxies before reading values | `IA-01 rejects throwing identity accessors`; `IA-01 rejects array and hidden accessors` | Bounded plain-data boundary, not general hostile-code isolation |
+| IA-02 | Semantic role validation occurs at consumption; valid FROM survives bad TO; stop gates bypass TO | `IA-02 malformed TO preserves FROM` | Whole-input structural/resource checks still precede admission |
+| IA-03 | Canonical request/pair projection and normalized evidence fix nested key order | `IA-03 canonical digests ignore insertion order` | Existing provenance tuple algorithm unchanged |
+| IA-04 | Aggregate serialized-byte budget includes escaping, keys and punctuation | `IA-04 enforces escaped serialized bytes`; exact-byte PE17 boundary | Resource bounds apply to JSON-compatible inputs |
+| IA-05 | Fixed diagnostic paths/messages avoid reflecting invalid data | `IA-05 diagnostics never reflect unknown keys`; PE17 role-key redaction | Deliberately discarded malformed input is not independently reconstructible |
+| IA-06 | Nested digest/semantic consistency checked before pinned readback admission | `IA-06 outer checksum cannot admit`; PE11 checksum-consistent forgery | Hashes are not signatures; trusted pinned request/plan still required |
+| IA-07 | Active-ancestor cycle tracking allows repeated acyclic references and counts each occurrence | `IA-07 shared acyclic evidence`; PE17 expansion bound | No durable evidence registry or authentication |
+
+## Predetermined CED-WO-001 acceptance
+
+All references below are test-name prefixes in [paired-evaluator.test.ts](../tests/paired-evaluator.test.ts). All original 110 tests remain; only the misleading test source label changed from `approved-paper-fixture` to `synthetic-fixture`. Expected `OK`, approval reference, strict scoring and every assertion are unchanged. [Verification manifest](evidence/AS-001/verification.json) records byte-for-byte baseline preservation with that single permitted substitution.
+
+| ID | Required behaviour | Regression evidence |
+|---|---|---|
+| PE01 | PASS/PASS, COMPLETE, never replacement-ready | `PE01 valid pair` |
+| PE02 | Wrong case, padding and newline remain FAIL with raw text | `PE02–PE04`; `PE02 approved exact truth table` |
+| PE03 | FROM timeout remains INCONCLUSIVE and TO proceeds | `PE03/04/08 ordinary FROM blocked outcomes` |
+| PE04 | Unavailable retains code; no invented OOM diagnosis | `PE03/04/08 ordinary FROM blocked outcomes` |
+| PE05 | Both permissions and validity boundaries before consumption | `PE05 both permissions`; `PE05–PE10` |
+| PE06 | Fixture/oracle mutation rejects stale digest | `PE06 stale oracle/fixture` |
+| PE07 | Wrong model rejects role; malformed FROM stops TO | `PE05–PE10`; `IA-02` for TO |
+| PE08 | Incomplete/invalid generation stays inconclusive or rejected, never PASS | `PE03/04/08`; `PE17 malformed TO usage and completion` |
+| PE09 | Distinct run IDs; same config permitted; invalid role/commit/time/ports/limits reject | `PE05–PE10`; `PE09 invalid role identities`; `PE09/17 valid numeric endpoints` |
+| PE10 | Live/unknown origin rejected | `PE06 stale oracle/fixture and PE10 non-synthetic origins` |
+| PE11 | Nested and pair integrity; pinned strict rescore defeats checksum-consistent forgery | `IA-06`; all `PE11` tests |
+| PE12 | Caller mutations cannot alter retained originals; returned-copy mutation detected | `PE12 caller mutations`; `PE11 recomputes` |
+| PE13 | Determinism, configuration binding and existing provenance hash preserved | `PE13 deterministic`; `IA-03`; `PE13 provenance hashing` |
+| PE14 | Invalid oracle rejected; packaging rejection/exception retains valid evidence in each role | `PE14 invalid provenance`; `PE14 provenance packaging rejection and exception` |
+| PE15 | Both gates preserve FROM, TO NOT_RUN and explicit stop trace | `PE15 all stop gates`; `IA-02` |
+| PE16 | Scripted metrics explicitly synthetic, no comparative performance claim | `PE16 synthetic elapsed/token metadata`; new CLI boundary assertions |
+| PE17 | Unknown keys, accessors, cycles, proxies, bounds, depth/nodes and malformed evidence fail safely | all `PE17`, `IA-01`, `IA-04`, `IA-05`, `IA-07` |
+| PE18 | Never replacement-ready; zero instrumented application network calls | `PE18 actual network instrumentation`; new CLI network-denial test |
+
+## AS-001 acceptance traceability
+
+| AC | Implementation/evidence | Engineering disposition |
+|---|---|---|
+| AC1 | This IA/PE matrix, [findings](../defect-catalogue/AS-001.md), baseline preservation manifest | Prepared; independent closure pending |
+| AC2 | [CLI](../src/cli/demo-synthetic-pair.ts), `demo:paired` script and seven predetermined scenario tests | Implemented and locally tested |
+| AC3 | JSON readback, [scenario packages](evidence/AS-001/scenarios.json), separate-process exact-byte/digest repeatability and tamper tests | Verified locally for all seven scenarios |
+| AC4 | Original 110 tests plus 12 new [CLI tests](../tests/synthetic-pair-cli.test.ts); [raw full-suite output](evidence/AS-001/npm-test.txt), [typecheck](evidence/AS-001/typecheck.txt) | 122 passed, zero failed/skipped; no live model calls |
+| AC5 | [Workflow](../.github/workflows/profile-validation.yml) adds only evaluation/adapter push paths; manifest checks exact two-line addition | Corrected locally; remote execution unverified |
+| AC6 | Updated maps, handover, paired docs, defect catalogue and [learning note](../learning/LEARN-005-SYNTHETIC-EVIDENCE.md) | Reconciled locally, historical evidence retained |
+| AC7 | Local commits, [Phase C report](AS-001-DELIVERY.md), evidence manifest and checklist below | Delivered for G2; no push/merge/deploy |
+
+## Runtime investigation
+
+Normal local runtime: Node `v24.21.0`, npm `11.19.0`. No Node 22 executable was found in the checked conventional Homebrew, nvm, mise or fnm installation locations. No runtime/dependency installation or version change was attempted. This is not an exhaustive search of the machine.
+
+The workflow retains `node-version: '22'`. Static review found no newly introduced API requiring Node 24. The existing provenance fault-injection test uses `mock.module` and starts its child with `--experimental-test-module-mocks`. [Official Node 22 documentation](https://nodejs.org/download/release/v22.21.0/docs/api/cli.html#--experimental-test-module-mocks) records the flag from 22.3.0. This documents a capability requirement, **not** an executed compatibility result. Node 22 execution, a fresh lockfile install and the full declared Node >=20 range remain unverified in this sprint. The broad engine declaration is retained, not newly certified. Do not skip the fault-injection test to obtain a pass.
+
+## Independent assurance checklist — G2 remains pending
+
+- [ ] Obtain the original assurance report where available; reconcile every finding, including ones absent from IA-labelled tests.
+- [ ] Review the final delivery head and base, all diffs, G1 scope and commit lineage. Final exact delivery SHA is supplied in the accompanying handover; implementation evidence is pinned above.
+- [ ] Confirm baseline assertion preservation, strict literal `OK` and historical EXACT-002 FAIL evidence. Confirm the fixture source-label change appropriately creates new synthetic digests.
+- [ ] Independently run a clean dependency install and full checks on an approved Node 22 environment; retain exact version, commit, stdout and exit status.
+- [ ] Inspect the synthetic labels, placeholder plan, declared commit/time/metrics and absence of live execution. Verify complete/incomplete/rejected cases and independent pinned inputs.
+- [ ] Repeat all seven CLI cases in separate processes, verify evidence digests/readback, and attempt semantic and checksum tampering.
+- [ ] Review the instrumentation boundary: TypeScript loader startup is outside the guarded application interval; guards are not an OS sandbox or exhaustive certification.
+- [ ] Review the exact two workflow path additions. After separate push authorisation, verify remote CI at the exact reviewed implementation/delivery head. After any authorised merge, verify the actual merge SHA independently.
+- [ ] Keep SCRUM-13, scientific foundation/SCRUM-36, Neo4j/SCRUM-22, CHRONOS v0.3 and integrated acceptance obligations open unless separately accepted by their authorised owners.
+- [ ] Record residual risks and explicit G2 decision. Obtain a separate exact-head G3 authorisation before merge. No branch protection or delegated authority activation is implied.
+
+LTH — Loyalty · Truth · Honour.

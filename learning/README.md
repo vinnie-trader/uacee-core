@@ -12,6 +12,7 @@ Each lesson should record: date, subject, context, what we observed, how it work
 
 ## Lessons
 1. [LEARN-001 — AI-assisted Jira ↔ GitHub orchestration](./LEARN-001-AI-ORCHESTRATION.md)
+2. [LEARN-005 — Synthetic repeatability, integrity and execution](./LEARN-005-SYNTHETIC-EVIDENCE.md)
 
 ## Governance learning checkpoint
 - [DEFECT-001 — No Finding Left Behind](../governance/DEFECT-001.md): founder-approved classification principle separating detection, suspected cause, verification and disposition; adopted after SCRUM-13 live Qwen inference investigations. This is a governance rule, not a new software subsystem.
