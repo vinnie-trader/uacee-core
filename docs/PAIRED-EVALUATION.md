@@ -43,6 +43,38 @@ The test fixture is `SYN-PAIR-001/v1`: `Reply with exactly OK`, expected literal
 
 ## Assurance boundary
 
-The implementation is limited to the authorised three files: the evaluator, deterministic tests, and this description. It does not modify existing oracles/adapters, dependencies, CI, schemas, research records, governance, or Neo4j obligations. Independent review remains required before any merge.
+CED-WO-001 originally changed only the evaluator, deterministic tests, and this description. AS-001 G1 separately authorises the synthetic CLI, subprocess tests, bounded CI path correction, and documentation/evidence reconciliation. Existing oracle logic, adapters, dependencies, schemas, research records, governance and Neo4j obligations remain unchanged. Independent review remains required before any merge; G2 and G3 are not approved.
 
 The regression suite covers IA-01–IA-07 and PE01–PE18, including the exact input byte boundary, caller mutation, semantic tampering and both stop gates. Isolated subprocess tests use Node's test-only module mocking to force provenance rejection/exception in each role; no production callback or fault-injection option exists. Network instrumentation denies and counts fetch, HTTP(S), TCP, DNS and UDP entry points across representative admitted/rejected paths. These are synthetic engineering checks, not independent re-assurance, exhaustive security certification or real performance measurements.
+
+## Synthetic CLI demonstration (AS-001)
+
+Run from the repository root using existing dependencies:
+
+```sh
+npm run --silent demo:paired -- pass-pass --code-commit "$(git rev-parse HEAD)"
+```
+
+The command emits one JSON package on stdout. `--silent` removes npm's script banner when redirecting output. There are no input files, endpoint overrides, tool callbacks, model calls or automatic persistence. `--code-commit` is a required full lowercase SHA-1 **declaration supplied by the caller**; the CLI does not invoke Git or authenticate that declaration. No clock is consulted. The fixed historical `asOf` is simulated, not the process execution time.
+
+| Scenario | Pair state | FROM / TO | Meaning |
+|---|---|---|---|
+| `pass-pass` | COMPLETE | PASS / PASS | Two scripted exact answers |
+| `pass-fail` | COMPLETE | PASS / FAIL | TO preserves literal `OK\n`, which fails strict scoring |
+| `timeout` | INCOMPLETE | INCONCLUSIVE / PASS | Scripted FROM timeout retains its code and permits TO |
+| `integrity-stop` | INCOMPLETE | PASS / NOT_RUN | Scripted integrity gate stops TO |
+| `authority-stop` | INCOMPLETE | PASS / NOT_RUN | Scripted authority gate stops TO; no real revocation check |
+| `expired-plan` | REJECTED | NOT_RUN / NOT_RUN | Synthetic expiry equals `asOf`; neither role is consumed |
+| `model-mismatch` | INCOMPLETE | PASS / REJECTED | TO has a scripted identity mismatch; malformed evidence is discarded from its role result |
+
+Exit 0 means the demonstration was constructed and its expected readback checks succeeded, including for intentional REJECTED/INCOMPLETE scenarios. It is not a passing evaluation or readiness decision. Invalid arguments return 64 with a bounded JSON error on stderr and no echoed argument data. Unexpected internal failure returns 1. All synthetic outputs retain `replacementReady:false`.
+
+The package carries the pinned request, an explicitly synthetic placeholder plan, fixed scripted inputs, evidence and readback results. `liveModelExecuted:false`, `scientificallyValidated:false`, `SCRIPTED_NO_MODEL`, `SCRIPTED_NOT_MEASURED` and a prominent notice qualify the package. Elapsed values are scripted zeros; empty usage does not imply measured zero token consumption. The generic nested adapter status `SMOKE_COMPLETED_NOT_EVALUATED` is the existing evidence contract, qualified by synthetic origin in every provenance record. The retained fixed scenario inputs are safe authored examples, not arbitrary rejected user payloads.
+
+`checks.pairChecksumValid` checks the evidence envelope. `checks.pinnedReadbackValid` checks against the supplied request/plan and is deliberately false for `expired-plan`. It can be true for INCOMPLETE evidence without making that evidence eligible for a completed comparison. Neither check authenticates the surrounding package, plan, declared commit or real execution. The package has no signature or whole-package checksum. Keep independently trusted pinned inputs for any later admission; do not trust a package merely because it contains its own request and plan.
+
+Two separate processes with identical arguments produce identical output bytes and `evidence.pairDigest`. The subprocess regression tests check this for all seven scenarios, plus mutation, argument redaction and network guards installed before application import but after the TypeScript loader's own local IPC initialization. These checks are bounded instrumentation, not OS-level isolation or exhaustive security assurance.
+
+The fixture source reference is now `synthetic-fixture:SYN-PAIR-001/v1`; its expected literal `OK`, founder approval reference, strict scorer and all baseline assertions are preserved. This labelling correction changes newly computed synthetic fixture digests; it does not rewrite historical records.
+
+See [assurance traceability](AS-001-ASSURANCE.md) and [sprint delivery](AS-001-DELIVERY.md) for results, limitations and independent acceptance gates.

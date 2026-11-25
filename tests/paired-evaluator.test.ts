@@ -18,7 +18,7 @@ import { createProvenanceRecord, verifyProvenanceDigest } from '../src/evaluatio
 const fixture: ExactFixture = {
   schemaVersion: '1.0', fixtureId: 'SYN-PAIR-001', fixtureVersion: 'v1', taskType: 'exact-text',
   prompt: 'Reply with exactly OK', expectedText: 'OK',
-  oracle: { sourceRef: 'approved-paper-fixture:SYN-PAIR-001/v1', approvedBy: 'founder', approvalRef: 'SCRUM-40/comment/10039' }
+  oracle: { sourceRef: 'synthetic-fixture:SYN-PAIR-001/v1', approvedBy: 'founder', approvalRef: 'SCRUM-40/comment/10039' }
 };
 const blocked = { ok: false as const, status: 'BLOCKED' as const, code: 'REQUEST_UNAVAILABLE', elapsedMs: 0 };
 const success = (text: string) => ({ ok: true as const, status: 'SMOKE_COMPLETED_NOT_EVALUATED' as const,
