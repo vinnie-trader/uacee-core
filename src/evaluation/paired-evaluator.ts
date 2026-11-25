@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { types } from 'node:util';
 import {
   scoreExactFixture,
   type ExactFixture,
@@ -113,44 +114,61 @@ const isStamp = (value: unknown): value is string =>
 const isInt = (value: unknown, min: number, max: number): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max;
 
-type Seen = { objects: WeakSet<object>; nodes: number; bytes: number };
-const plainData = (value: unknown, path: string, seen: Seen, depth: number): PairFinding | null => {
-  if (depth > 12) return { code: 'INPUT_DEPTH_EXCEEDED', path, message: 'input nesting exceeds depth 12' };
-  if (value === null || typeof value === 'string' || typeof value === 'boolean') {
-    if (typeof value === 'string') {
-      seen.bytes += bytes(value);
-      if (seen.bytes > 614400) return { code: 'INPUT_TOO_LARGE', path, message: 'serialized input exceeds 600 KiB budget' };
-    }
-    return null;
-  }
-  if (typeof value === 'number') return Number.isFinite(value) && Number.isSafeInteger(value) ? null :
-    { code: 'INPUT_NUMBER_INVALID', path, message: 'only finite safe integers are allowed' };
-  if (typeof value !== 'object') return { code: 'INPUT_TYPE_INVALID', path, message: 'only bounded JSON-compatible data is allowed' };
-  if (seen.objects.has(value)) return { code: 'INPUT_CYCLE', path, message: 'cyclic input is not allowed' };
-  seen.objects.add(value);
-  seen.nodes += 1;
-  if (seen.nodes > 256) return { code: 'INPUT_NODE_LIMIT', path, message: 'input exceeds 256 nodes' };
-  if (Array.isArray(value)) {
-    for (let i = 0; i < value.length; i += 1) {
-      if (!Object.prototype.hasOwnProperty.call(value, i)) return { code: 'INPUT_SPARSE_ARRAY', path: `${path}[${i}]`, message: 'sparse arrays are not allowed' };
-      const finding = plainData(value[i], `${path}[${i}]`, seen, depth + 1);
-      if (finding) return finding;
-    }
-    return null;
-  }
-  if (Object.getPrototypeOf(value) !== Object.prototype && Object.getPrototypeOf(value) !== null) {
-    return { code: 'INPUT_PROTOTYPE_INVALID', path, message: 'plain objects only' };
-  }
-  for (const key of Object.keys(value)) {
-    seen.bytes += bytes(key);
-    if (seen.bytes > 614400) return { code: 'INPUT_TOO_LARGE', path, message: 'serialized input exceeds 600 KiB budget' };
-    const descriptor = Object.getOwnPropertyDescriptor(value, key);
-    if (!descriptor || !('value' in descriptor)) return { code: 'INPUT_ACCESSOR', path: `${path}.${key}`, message: 'accessors are not allowed' };
-    const finding = plainData(descriptor.value, `${path}.${key}`, seen, depth + 1);
-    if (finding) return finding;
-  }
-  return null;
+class BoundaryFailure extends Error {
+  constructor(readonly code: string) { super('bounded plain data required'); }
+}
+type Budget = { active: WeakSet<object>; nodes: number; bytes: number; maxNodes: number; maxBytes: number; maxDepth: number };
+const inputBudget = (): Budget => ({ active: new WeakSet(), nodes: 0, bytes: 4, maxNodes: 256, maxBytes: 614400, maxDepth: 12 });
+const addBytes = (budget: Budget, count: number): void => {
+  budget.bytes += count;
+  if (budget.bytes > budget.maxBytes) throw new BoundaryFailure('INPUT_TOO_LARGE');
 };
+
+/** Descriptor-only copy: never executes getters, proxy traps or toJSON. Counts JSON occurrences,
+ * including repeated acyclic references, rather than unique object identities. */
+function snapshot(value: unknown, budget: Budget, depth = 0): unknown {
+  if (depth > budget.maxDepth) throw new BoundaryFailure('INPUT_DEPTH_EXCEEDED');
+  if (++budget.nodes > budget.maxNodes) throw new BoundaryFailure('INPUT_NODE_LIMIT');
+  if (value === null || typeof value === 'boolean' || typeof value === 'string' || typeof value === 'number') {
+    if (typeof value === 'number' && !Number.isSafeInteger(value)) throw new BoundaryFailure('INPUT_NUMBER_INVALID');
+    // Reject huge strings before allocating their escaped representation.
+    if (typeof value === 'string' && bytes(value) > budget.maxBytes - budget.bytes) throw new BoundaryFailure('INPUT_TOO_LARGE');
+    addBytes(budget, bytes(JSON.stringify(value)));
+    return value;
+  }
+  if (typeof value !== 'object') throw new BoundaryFailure('INPUT_TYPE_INVALID');
+  if (types.isProxy(value)) throw new BoundaryFailure('INPUT_PROXY_INVALID');
+  if (budget.active.has(value)) throw new BoundaryFailure('INPUT_CYCLE');
+  const array = Array.isArray(value);
+  const prototype = Object.getPrototypeOf(value);
+  if (array ? prototype !== Array.prototype : prototype !== Object.prototype && prototype !== null) throw new BoundaryFailure('INPUT_PROTOTYPE_INVALID');
+  budget.active.add(value);
+  try {
+    const keys = Reflect.ownKeys(value);
+    if (keys.length > budget.maxNodes + 1) throw new BoundaryFailure('INPUT_NODE_LIMIT');
+    const output: Record<string, unknown> | unknown[] = array ? [] : Object.create(null) as Record<string, unknown>;
+    const length = array ? Object.getOwnPropertyDescriptor(value, 'length')!.value as number : 0;
+    if (array && length > budget.maxNodes) throw new BoundaryFailure('INPUT_NODE_LIMIT');
+    addBytes(budget, 2);
+    let entries = 0;
+    for (const key of keys) {
+      if (array && key === 'length') continue;
+      if (typeof key !== 'string') throw new BoundaryFailure('INPUT_KEY_INVALID');
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor || !('value' in descriptor)) throw new BoundaryFailure('INPUT_ACCESSOR');
+      if (!descriptor.enumerable) throw new BoundaryFailure('INPUT_PROPERTY_INVALID');
+      if (array && (!/^(0|[1-9][0-9]*)$/.test(key) || Number(key) >= length)) throw new BoundaryFailure('INPUT_PROPERTY_INVALID');
+      if (entries++) addBytes(budget, 1);
+      if (!array) {
+        if (bytes(key) > budget.maxBytes - budget.bytes) throw new BoundaryFailure('INPUT_TOO_LARGE');
+        addBytes(budget, bytes(JSON.stringify(key)) + 1);
+      }
+      Object.defineProperty(output, key, { value: snapshot(descriptor.value, budget, depth + 1), enumerable: true, writable: true, configurable: true });
+    }
+    if (array && entries !== length) throw new BoundaryFailure('INPUT_SPARSE_ARRAY');
+    return output;
+  } finally { budget.active.delete(value); }
+}
 
 const canonical = (value: unknown): string => {
   if (value === null || typeof value !== 'object') return JSON.stringify(value);
@@ -161,7 +179,7 @@ const digestOf = (value: unknown): string => sha256(canonical(value));
 const allowed = (value: Record<string, unknown>, keys: readonly string[], path: string): PairFinding | null => {
   const allowedKeys = new Set(keys);
   const unknown = Object.keys(value).find(key => !allowedKeys.has(key));
-  return unknown ? { code: 'UNKNOWN_FIELD', path: `${path}.${unknown}`, message: 'unexpected field' } : null;
+  return unknown ? { code: 'UNKNOWN_FIELD', path, message: 'unexpected field' } : null;
 };
 
 const blockedEvidence = (): InferenceEvidence => ({ ok: false, status: 'BLOCKED', code: 'REQUEST_UNAVAILABLE', elapsedMs: 0 });
@@ -170,13 +188,10 @@ const emptyRole = (role: CandidateRole): PairedRoleResult => ({
   role, status: 'NOT_RUN', runId: null, evaluation: null, provenance: null, scriptedEvidence: null, findings: []
 });
 
-function rejection(finding: PairFinding, input: unknown): PairedEvidence {
-  const value = isObject(input) ? input : {};
-  const pairId = isNonempty(value.pairId) ? value.pairId : null;
-  const asOf = isStamp(value.asOf) ? value.asOf : null;
+function rejection(finding: PairFinding): PairedEvidence {
   const result: Omit<PairedEvidence, 'pairDigest'> = {
-    schemaVersion: '1.0', kind: 'SYNTHETIC_PAIRED_EVIDENCE', pairId, status: 'REJECTED',
-    requestDigest: null, asOf, origin: 'SYNTHETIC_TEST', from: emptyRole('FROM'), to: emptyRole('TO'),
+    schemaVersion: '1.0', kind: 'SYNTHETIC_PAIRED_EVIDENCE', pairId: null, status: 'REJECTED',
+    requestDigest: null, asOf: null, origin: 'SYNTHETIC_TEST', from: emptyRole('FROM'), to: emptyRole('TO'),
     interRoleGate: null, findings: [finding], trace: ['RECEIVED'], replacementReady: false
   };
   return { ...result, pairDigest: digestOf(result) };
@@ -220,7 +235,7 @@ function roleFinding(role: Record<string, unknown>, path: string, expected: Cand
   if (role.role !== expected) return { code: 'ROLE_INVALID', path: `${path}.role`, message: `role must be ${expected}` };
   if (!isNonempty(role.runId) || !isNonempty(role.modelId) || !isNonempty(role.endpoint)) return { code: 'ROLE_FIELD_INVALID', path, message: 'role identity fields are required' };
   if (role.temperature !== 0 || !isInt(role.timeoutMs, 1, 60000) || !isInt(role.maxOutputTokens, 1, 256)) return { code: 'ROLE_LIMIT_INVALID', path, message: 'synthetic runtime limits are invalid' };
-  if (!/^http:\/\/127\.0\.0\.1:[0-9]{1,5}\/$/.test(role.endpoint)) return { code: 'ENDPOINT_INVALID', path: `${path}.endpoint`, message: 'canonical loopback endpoint required' };
+  if (!/^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}\/$/.test(role.endpoint)) return { code: 'ENDPOINT_INVALID', path: `${path}.endpoint`, message: 'canonical loopback endpoint required' };
   const port = Number(role.endpoint.slice('http://127.0.0.1:'.length, -1));
   if (!isInt(port, 1, 65535)) return { code: 'ENDPOINT_INVALID', path: `${path}.endpoint`, message: 'loopback port is invalid' };
   return null;
@@ -262,10 +277,17 @@ function scriptFinding(script: unknown, path: string, config: SyntheticRoleConfi
 }
 
 function pairDigestInput(value: Omit<PairedEvidence, 'pairDigest'>): unknown {
+  const evidence = (e: InferenceEvidence | null): unknown => e?.ok ? { ...e, usage: {
+    promptTokens: e.usage?.promptTokens ?? null, completionTokens: e.usage?.completionTokens ?? null, totalTokens: e.usage?.totalTokens ?? null
+  } } : e;
+  const evaluation = (e: EvaluationRecord | null): unknown => e ? { ...e, execution: evidence(e.execution) } : null;
+  const role = (r: PairedRoleResult): unknown => ({ ...r, evaluation: evaluation(r.evaluation),
+    provenance: r.provenance ? { ...r.provenance, evaluation: evaluation(r.provenance.evaluation) } : null,
+    scriptedEvidence: evidence(r.scriptedEvidence) });
   return {
     schemaVersion: value.schemaVersion, kind: value.kind, pairId: value.pairId,
     status: value.status, requestDigest: value.requestDigest, asOf: value.asOf,
-    origin: value.origin, from: value.from, to: value.to, interRoleGate: value.interRoleGate,
+    origin: value.origin, from: role(value.from), to: role(value.to), interRoleGate: value.interRoleGate,
     findings: value.findings, trace: value.trace, replacementReady: false
   };
 }
@@ -275,64 +297,184 @@ function withDigest(value: Omit<PairedEvidence, 'pairDigest'>): PairedEvidence {
 
 /** Deterministic digest of the request fields covered by the approval plan. */
 export function createSyntheticRequestDigest(request: SyntheticPairRequest): string {
+  // This helper also avoids caller getters; invalid data has a fixed non-authorising digest.
+  let r: SyntheticPairRequest;
+  try { r = snapshot(request, inputBudget()) as SyntheticPairRequest; }
+  catch { return digestOf(null); }
+  if (!isObject(r)) return digestOf(null);
   return digestOf({
-    schemaVersion: request.schemaVersion, pairId: request.pairId, codeCommit: request.codeCommit,
-    fixture: request.fixture, fixtureDigest: request.fixtureDigest, policy: request.policy,
-    asOf: request.asOf, from: request.from, to: request.to
+    schemaVersion: r.schemaVersion ?? null, pairId: r.pairId ?? null, codeCommit: r.codeCommit ?? null,
+    fixture: r.fixture ?? null, fixtureDigest: r.fixtureDigest ?? null, policy: r.policy ?? null,
+    asOf: r.asOf ?? null, from: r.from ?? null, to: r.to ?? null
   });
 }
 
-export function verifyPairedEvidenceDigest(value: PairedEvidence): boolean {
-  if (!value || value.schemaVersion !== '1.0' || value.kind !== 'SYNTHETIC_PAIRED_EVIDENCE' || value.replacementReady !== false) return false;
-  const { pairDigest, ...rest } = value;
-  return pairDigest === digestOf(pairDigestInput(rest));
+/** Fixed evidence order preserves the existing provenance algorithm while removing caller
+ * insertion order. The adapter contract represents absent usage counts by omitted keys. */
+function normalizedEvidence(e: InferenceEvidence): InferenceEvidence {
+  if (!e.ok) return { ok: false, status: 'BLOCKED', code: e.code, elapsedMs: e.elapsedMs };
+  const usage: Extract<InferenceEvidence, { ok: true }>['usage'] = {};
+  for (const key of ['promptTokens', 'completionTokens', 'totalTokens'] as const) {
+    if (e.usage?.[key] !== undefined) usage[key] = e.usage[key];
+  }
+  return { ok: true, status: e.status, modelRequested: e.modelRequested, modelReturned: e.modelReturned,
+    text: e.text, finishReason: e.finishReason, elapsedMs: e.elapsedMs, usage };
 }
 
-export function runSyntheticPair(
-  request: SyntheticPairRequest,
-  approvedSyntheticPlan: ApprovedSyntheticPlan,
-  scriptedEvidence: SyntheticScriptedEvidence
-): PairedEvidence {
-  const inputFinding = plainData(request, '$.request', { objects: new WeakSet(), nodes: 0, bytes: 0 }, 0) ||
-    plainData(approvedSyntheticPlan, '$.approvedSyntheticPlan', { objects: new WeakSet(), nodes: 0, bytes: 0 }, 0) ||
-    plainData(scriptedEvidence, '$.scriptedEvidence', { objects: new WeakSet(), nodes: 0, bytes: 0 }, 0);
-  if (inputFinding) return rejection(inputFinding, request);
+function recordRole(request: SyntheticPairRequest, config: SyntheticRoleConfig, script: unknown): PairedRoleResult {
+  const finding = scriptFinding(script, `$.scriptedEvidence.${config.role === 'FROM' ? 'from' : 'to'}`, config);
+  if (finding) return { ...emptyRole(config.role), status: 'REJECTED', runId: config.runId, findings: [finding] };
+  const evidence = normalizedEvidence((script as SyntheticRoleScript).evidence);
+  const evaluation = scoreExactFixture(request.fixture, evidence);
+  const base = { role: config.role, runId: config.runId, evaluation, scriptedEvidence: structuredClone(evidence) };
+  try {
+    const result = createProvenanceRecord({ role: config.role, origin: 'SYNTHETIC_TEST', capturedAt: request.asOf,
+      codeCommit: request.codeCommit, runtime: { adapter: 'lmstudio-smoke-v1', endpoint: config.endpoint,
+        modelId: config.modelId, temperature: 0, timeoutMs: config.timeoutMs, maxOutputTokens: config.maxOutputTokens }, evaluation });
+    if (result.ok && verifyProvenanceDigest(result.record) &&
+        canonical(result.record.evaluation) === canonical(scoreExactFixture(request.fixture, evidence))) {
+      return { ...base, status: 'RECORDED', provenance: result.record, findings: [] };
+    }
+    return { ...base, status: 'REJECTED', provenance: null,
+      findings: [{ code: result.ok ? 'PROVENANCE_INVALID' : result.reason, path: `$.${config.role === 'FROM' ? 'from' : 'to'}`, message: 'provenance could not be packaged' }] };
+  } catch {
+    return { ...base, status: 'REJECTED', provenance: null,
+      findings: [{ code: 'PROVENANCE_INVALID', path: `$.${config.role === 'FROM' ? 'from' : 'to'}`, message: 'provenance could not be packaged' }] };
+  }
+}
+
+function evaluateSnapshot(request: SyntheticPairRequest, approvedSyntheticPlan: ApprovedSyntheticPlan, scriptedEvidence: SyntheticScriptedEvidence): PairedEvidence {
   const requestError = requestFinding(request);
-  if (requestError) return rejection(requestError, request);
-  const typedRequest = request as SyntheticPairRequest;
-  const requestDigest = createSyntheticRequestDigest(typedRequest);
-  const planError = planFinding(approvedSyntheticPlan, typedRequest, requestDigest);
-  if (planError) return rejection(planError, request);
-  if (!isObject(scriptedEvidence)) return rejection({ code: 'SCRIPT_INVALID', path: '$.scriptedEvidence', message: 'script envelope must be an object' }, request);
+  if (requestError) return rejection(requestError);
+  const requestDigest = createSyntheticRequestDigest(request);
+  const planError = planFinding(approvedSyntheticPlan, request, requestDigest);
+  if (planError) return rejection(planError);
+  if (!isObject(scriptedEvidence)) return rejection({ code: 'SCRIPT_INVALID', path: '$.scriptedEvidence', message: 'script envelope must be an object' });
   const scriptUnknown = allowed(scriptedEvidence, ['from', 'to', 'interRoleGate'], '$.scriptedEvidence');
-  if (scriptUnknown) return rejection(scriptUnknown, request);
-  if (!['CONTINUE', 'INTEGRITY_STOP', 'AUTHORITY_STOP'].includes(scriptedEvidence.interRoleGate as string)) return rejection({ code: 'GATE_INVALID', path: '$.scriptedEvidence.interRoleGate', message: 'invalid inter-role gate' }, request);
-  const scriptError = scriptFinding(scriptedEvidence.from, '$.scriptedEvidence.from', typedRequest.from) || scriptFinding(scriptedEvidence.to, '$.scriptedEvidence.to', typedRequest.to);
-  if (scriptError) return rejection(scriptError, request);
-  const fromScript = scriptedEvidence.from as SyntheticRoleScript;
-  const toScript = scriptedEvidence.to as SyntheticRoleScript;
+  if (scriptUnknown) return rejection(scriptUnknown);
+  if (!Object.hasOwn(scriptedEvidence, 'from') || !Object.hasOwn(scriptedEvidence, 'to')) return rejection({ code: 'SCRIPT_INVALID', path: '$.scriptedEvidence', message: 'both role outcomes required' });
+  if (!['CONTINUE', 'INTEGRITY_STOP', 'AUTHORITY_STOP'].includes(scriptedEvidence.interRoleGate as string)) return rejection({ code: 'GATE_INVALID', path: '$.scriptedEvidence.interRoleGate', message: 'invalid inter-role gate' });
   const gate = scriptedEvidence.interRoleGate as InterRoleGate;
-  const fromEvaluation = scoreExactFixture(typedRequest.fixture, structuredClone(fromScript.evidence));
-  const fromProv = createProvenanceRecord({ role: 'FROM', origin: 'SYNTHETIC_TEST', capturedAt: typedRequest.asOf, codeCommit: typedRequest.codeCommit, runtime: { adapter: 'lmstudio-smoke-v1', endpoint: typedRequest.from.endpoint, modelId: typedRequest.from.modelId, temperature: 0, timeoutMs: typedRequest.from.timeoutMs, maxOutputTokens: typedRequest.from.maxOutputTokens }, evaluation: fromEvaluation });
-  const from = { role: 'FROM' as const, status: fromProv.ok ? 'RECORDED' as const : 'REJECTED' as const, runId: typedRequest.from.runId, evaluation: fromEvaluation, provenance: fromProv.ok ? fromProv.record : null, scriptedEvidence: structuredClone(fromScript.evidence), findings: fromProv.ok ? [] : [{ code: fromProv.reason, path: '$.from', message: 'FROM provenance could not be packaged' }] };
-  const trace: PairTrace[] = ['RECEIVED', 'ADMITTED', 'FROM_RECORDED'];
+  const from = recordRole(request, request.from, scriptedEvidence.from);
+  const trace: PairTrace[] = ['RECEIVED', 'ADMITTED'];
+  if (from.evaluation) trace.push('FROM_RECORDED');
   let to = emptyRole('TO');
   let status: PairStatus = 'INCOMPLETE';
   const findings: PairFinding[] = [];
-  if (gate !== 'CONTINUE') {
+  if (from.status === 'REJECTED') {
+    trace.push('STOPPED');
+  } else if (gate !== 'CONTINUE') {
     trace.push('STOPPED');
     findings.push({ code: gate, path: '$.scriptedEvidence.interRoleGate', message: 'inter-role gate stopped TO consumption' });
-  } else if (!fromProv.ok) {
-    trace.push('STOPPED');
-    findings.push({ code: 'PROVENANCE_INVALID', path: '$.from', message: 'FROM provenance failure stopped pair' });
   } else {
-    const toEvaluation = scoreExactFixture(typedRequest.fixture, structuredClone(toScript.evidence));
-    const toProv = createProvenanceRecord({ role: 'TO', origin: 'SYNTHETIC_TEST', capturedAt: typedRequest.asOf, codeCommit: typedRequest.codeCommit, runtime: { adapter: 'lmstudio-smoke-v1', endpoint: typedRequest.to.endpoint, modelId: typedRequest.to.modelId, temperature: 0, timeoutMs: typedRequest.to.timeoutMs, maxOutputTokens: typedRequest.to.maxOutputTokens }, evaluation: toEvaluation });
-    to = { role: 'TO', status: toProv.ok ? 'RECORDED' : 'REJECTED', runId: typedRequest.to.runId, evaluation: toEvaluation, provenance: toProv.ok ? toProv.record : null, scriptedEvidence: structuredClone(toScript.evidence), findings: toProv.ok ? [] : [{ code: toProv.reason, path: '$.to', message: 'TO provenance could not be packaged' }] };
-    trace.push('TO_RECORDED');
-    if (!toProv.ok) findings.push({ code: 'PROVENANCE_INVALID', path: '$.to', message: 'TO provenance failure prevents comparison' });
-    else status = fromEvaluation.verdict !== 'INCONCLUSIVE' && toEvaluation.verdict !== 'INCONCLUSIVE' ? 'COMPLETE' : 'INCOMPLETE';
+    to = recordRole(request, request.to, scriptedEvidence.to);
+    if (to.evaluation) trace.push('TO_RECORDED');
+    if (to.status === 'REJECTED') trace.push('STOPPED');
+    else if (from.evaluation!.verdict !== 'INCONCLUSIVE' && to.evaluation!.verdict !== 'INCONCLUSIVE') status = 'COMPLETE';
   }
-  const result: Omit<PairedEvidence, 'pairDigest'> = { schemaVersion: '1.0', kind: 'SYNTHETIC_PAIRED_EVIDENCE', pairId: typedRequest.pairId, status, requestDigest, asOf: typedRequest.asOf, origin: 'SYNTHETIC_TEST', from, to, interRoleGate: gate, findings: [...findings, ...from.findings, ...to.findings], trace, replacementReady: false };
+  const result: Omit<PairedEvidence, 'pairDigest'> = { schemaVersion: '1.0', kind: 'SYNTHETIC_PAIRED_EVIDENCE', pairId: request.pairId, status, requestDigest, asOf: request.asOf, origin: 'SYNTHETIC_TEST', from, to, interRoleGate: gate, findings: [...findings, ...from.findings, ...to.findings], trace, replacementReady: false };
   return withDigest(result);
+}
+
+export function runSyntheticPair(request: SyntheticPairRequest, approvedSyntheticPlan: ApprovedSyntheticPlan, scriptedEvidence: SyntheticScriptedEvidence): PairedEvidence {
+  try {
+    const budget = inputBudget(); // Four bytes account for [,,] around the three arguments.
+    const r = snapshot(request, budget) as SyntheticPairRequest;
+    const p = snapshot(approvedSyntheticPlan, budget) as ApprovedSyntheticPlan;
+    const s = snapshot(scriptedEvidence, budget) as SyntheticScriptedEvidence;
+    return evaluateSnapshot(r, p, s);
+  } catch (error) {
+    return rejection({ code: error instanceof BoundaryFailure ? error.code : 'INPUT_INVALID', path: '$', message: 'bounded plain data required' });
+  }
+}
+
+/** Check the envelope and nested checksums. This alone cannot authenticate the fixture or plan. */
+export function verifyPairedEvidenceDigest(value: unknown): boolean {
+  try {
+    // Output repeats validated evidence in evaluation/provenance; its bound is deliberately
+    // separate from the 600 KiB aggregate admission limit.
+    const v = snapshot(value, { ...inputBudget(), bytes: 0, maxBytes: 4 * 1024 * 1024, maxNodes: 2048, maxDepth: 16 }) as PairedEvidence;
+    if (!v || v.schemaVersion !== '1.0' || v.kind !== 'SYNTHETIC_PAIRED_EVIDENCE' || v.origin !== 'SYNTHETIC_TEST' || v.replacementReady !== false || !['COMPLETE', 'INCOMPLETE', 'REJECTED'].includes(v.status)) return false;
+    if (allowed(v as unknown as Record<string, unknown>, ['schemaVersion', 'kind', 'pairId', 'status', 'requestDigest', 'pairDigest', 'asOf', 'origin', 'from', 'to', 'interRoleGate', 'findings', 'trace', 'replacementReady'], '$')) return false;
+    for (const [role, expected] of [[v.from, 'FROM'], [v.to, 'TO']] as const) {
+      if (!role || role.role !== expected || !['NOT_RUN', 'REJECTED', 'RECORDED'].includes(role.status)) return false;
+      if (allowed(role as unknown as Record<string, unknown>, ['role', 'status', 'runId', 'evaluation', 'provenance', 'scriptedEvidence', 'findings'], '$')) return false;
+      if (role.status === 'NOT_RUN' && (role.runId !== null || role.evaluation !== null || role.provenance !== null || role.scriptedEvidence !== null)) return false;
+      if (role.status === 'RECORDED' && (!role.provenance || !role.evaluation || !role.scriptedEvidence)) return false;
+      if (role.provenance && (!verifyProvenanceDigest(role.provenance) || role.provenance.role !== expected || role.provenance.origin !== 'SYNTHETIC_TEST' || canonical(role.provenance.evaluation) !== canonical(role.evaluation))) return false;
+      if (role.evaluation) {
+        const e = role.evaluation;
+        if (allowed(e as unknown as Record<string, unknown>, ['verdict', 'reason', 'fixtureId', 'fixtureVersion', 'fixtureDigest', 'oracleSourceRef', 'oracleApprovalRef', 'expectedText', 'observedText', 'execution', 'replacementReady'], '$')) return false;
+        if (e.replacementReady !== false || canonical(e.execution) !== canonical(role.scriptedEvidence)) return false;
+        const verdict = !e.execution?.ok ? 'INCONCLUSIVE' : e.execution.text === e.expectedText ? 'PASS' : 'FAIL';
+        if (e.verdict !== verdict) return false;
+        if (e.observedText !== (e.execution?.ok ? e.execution.text : null)) return false;
+        if (e.reason !== (verdict === 'INCONCLUSIVE' ? 'EXECUTION_BLOCKED' : verdict === 'PASS' ? 'EXACT_MATCH' : 'ANSWER_MISMATCH')) return false;
+      }
+    }
+    const { pairDigest, ...rest } = v;
+    return pairDigest === digestOf(pairDigestInput(rest));
+  } catch { return false; }
+}
+
+/** Read boundary for comparison: caller supplies the pinned request and synthetic plan.
+ * Recompute scores from that fixture, never from a stored verdict or stored expected text. */
+export function verifySyntheticPairEvidence(value: unknown, request: SyntheticPairRequest, approvedSyntheticPlan: ApprovedSyntheticPlan): boolean {
+  try {
+    if (!verifyPairedEvidenceDigest(value)) return false;
+    const v = snapshot(value, { ...inputBudget(), bytes: 0, maxBytes: 4 * 1024 * 1024, maxNodes: 2048, maxDepth: 16 }) as PairedEvidence;
+    const budget = inputBudget();
+    const r = snapshot(request, budget) as SyntheticPairRequest;
+    const p = snapshot(approvedSyntheticPlan, budget) as ApprovedSyntheticPlan;
+    if (requestFinding(r) || planFinding(p, r, createSyntheticRequestDigest(r)) || v.status === 'REJECTED') return false;
+    if (!['CONTINUE', 'INTEGRITY_STOP', 'AUTHORITY_STOP'].includes(v.interRoleGate!)) return false;
+    if (v.requestDigest !== createSyntheticRequestDigest(r) || v.pairId !== r.pairId || v.asOf !== r.asOf) return false;
+    for (const [role, config] of [[v.from, r.from], [v.to, r.to]] as const) {
+      if (role.status !== 'NOT_RUN' && role.runId !== config.runId) return false;
+      if (!Array.isArray(role.findings)) return false;
+      if (role.status === 'REJECTED') {
+        if (role.provenance !== null || role.findings.length !== 1) return false;
+        // Malformed raw evidence is deliberately absent. Only schema-defined diagnostics
+        // can be checked on readback; this does not attest the discarded payload.
+        const key = config.role === 'FROM' ? 'from' : 'to';
+        const path = `$.scriptedEvidence.${key}`;
+        const errors: PairFinding[] = [
+          { code: 'SCRIPT_INVALID', path, message: 'role script must be an object' },
+          { code: 'UNKNOWN_FIELD', path, message: 'unexpected field' },
+          { code: 'UNKNOWN_FIELD', path: `${path}.evidence`, message: 'unexpected field' },
+          { code: 'ROLE_BINDING_MISMATCH', path, message: 'script is not bound to configured run' },
+          { code: 'EVIDENCE_INVALID', path: `${path}.evidence`, message: 'successful scripted evidence is invalid' },
+          { code: 'EVIDENCE_INVALID', path: `${path}.evidence`, message: 'blocked scripted evidence is invalid' },
+          { code: 'EVIDENCE_INVALID', path: `${path}.evidence.usage`, message: 'usage is invalid' }
+        ];
+        if (role.evaluation) {
+          errors.length = 0;
+          for (const code of ['PROVENANCE_INVALID', 'EVALUATION_INVALID', 'MODEL_ID_MISMATCH']) errors.push({ code, path: `$.${key}`, message: 'provenance could not be packaged' });
+        } else if (role.scriptedEvidence !== null) return false;
+        if (!errors.some(error => canonical(error) === canonical(role.findings[0]))) return false;
+      } else if (role.findings.length !== 0) return false;
+      if (role.evaluation) {
+        if (scriptFinding({ runId: role.runId, evidence: role.scriptedEvidence }, '$', config)) return false;
+        if (canonical(role.evaluation) !== canonical(scoreExactFixture(r.fixture, normalizedEvidence(role.scriptedEvidence!)))) return false;
+      }
+      if (role.provenance) {
+        const expected = createProvenanceRecord({ role: config.role, origin: 'SYNTHETIC_TEST', capturedAt: r.asOf, codeCommit: r.codeCommit,
+          runtime: { adapter: 'lmstudio-smoke-v1', endpoint: config.endpoint, modelId: config.modelId, temperature: 0, timeoutMs: config.timeoutMs, maxOutputTokens: config.maxOutputTokens }, evaluation: role.evaluation! });
+        if (!expected.ok || canonical(expected.record) !== canonical(role.provenance)) return false;
+      }
+    }
+    const complete = v.from.status === 'RECORDED' && v.to.status === 'RECORDED' && v.from.evaluation!.verdict !== 'INCONCLUSIVE' && v.to.evaluation!.verdict !== 'INCONCLUSIVE';
+    if (v.status !== (complete ? 'COMPLETE' : 'INCOMPLETE')) return false;
+    if (v.interRoleGate !== 'CONTINUE' && v.to.status !== 'NOT_RUN') return false;
+    if (v.from.status === 'REJECTED' && v.to.status !== 'NOT_RUN') return false;
+    if (v.from.status === 'NOT_RUN' || (v.interRoleGate === 'CONTINUE' && v.from.status === 'RECORDED' && v.to.status === 'NOT_RUN')) return false;
+    const findings: PairFinding[] = [];
+    if (v.from.status !== 'REJECTED' && v.interRoleGate !== 'CONTINUE') findings.push({ code: v.interRoleGate!, path: '$.scriptedEvidence.interRoleGate', message: 'inter-role gate stopped TO consumption' });
+    if (canonical(v.findings) !== canonical([...findings, ...v.from.findings, ...v.to.findings])) return false;
+    const trace: PairTrace[] = ['RECEIVED', 'ADMITTED'];
+    if (v.from.evaluation) trace.push('FROM_RECORDED');
+    if (v.to.evaluation) trace.push('TO_RECORDED');
+    if (v.from.status === 'REJECTED' || v.to.status === 'REJECTED' || v.interRoleGate !== 'CONTINUE') trace.push('STOPPED');
+    return canonical(v.trace) === canonical(trace);
+  } catch { return false; }
 }
