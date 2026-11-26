@@ -28,6 +28,19 @@ UACEE independently evaluates whether a proposed **TO** model/runtime/hardware c
 
 ## Current milestone: AS-001 delivery / SCRUM-7 — stop for G2
 
+### 26 November 2026 EOD checkpoint — D04 candidate delivery
+
+- **Active work order:** AS-001 / SCRUM-7 / CED-WO-001, candidate delivery boundary. G2 and merge remain human-controlled gates.
+- **Completed:** Node.js `22.23.5` and npm `10.9.9` baseline; explicit CI runtime assertions; persistent project-scoped activation script; publication-safe D01–D03/D05–D06 evidence derivatives; append-only F06/F07 correction; local bounded verification recorded separately from historical Node 24 and provisional Node 22 evidence.
+- **Engineering candidate:** branch `feat/ced-wo-001-synthetic-paired-evaluation`, SHA `84613baebdad75bc4f4abf529d3ca2c71035895c`; pushed to `origin`.
+- **Pull request:** [PR #16](https://github.com/vinnie-trader/uacee-core/pull/16), open and not merged.
+- **Exact-candidate CI:** GitHub Actions status query for `84613baebdad75bc4f4abf529d3ca2c71035895c` returned no workflow runs or status checks at checkpoint time. Local Node 22 evidence is not a substitute for remote CI; remote coverage remains unverified.
+- **Documentation checkpoint:** this note is a subsequent documentation-only checkpoint and must not be conflated with the engineering candidate SHA. Its commit SHA is established only after this edit is committed; no CI result for that later SHA is claimed unless GitHub reports one.
+- **Open findings/limitations:** G2 remains HOLD; no exact-head remote CI result is available; raw post-standardisation evidence is intentionally private/untracked; synthetic evaluation is bounded evidence, not live-model evidence; no merge or G2 self-approval.
+- **Outstanding Founder decisions:** independent review of PR #16 and explicit candidate-commit/merge decision; separate G2 acceptance decision.
+- **Exact next engineering action:** wait for independent assurance/Founder review of PR #16; if CI is enabled and reports for the exact head, record it, otherwise resolve the repository Actions visibility/configuration blocker before any merge decision.
+- **Learning / Knowledge Bank checkpoint:** retain [LEARN-005](../learning/LEARN-005-SYNTHETIC-EVIDENCE.md) and [Knowledge Bank](../knowledge-bank/README.md) as the governing learning records; no unrelated governance infrastructure added.
+
 **26 November 2026 R01 update:** IA-002 confirmed acceptance-blocking AS001-IA002-F01; G2 is withheld and G3 unapproved. Explicit human R01 authority permitted narrow remediation and local commits. Source correction: `5674d4fbe6af050addf1b2757388e23bca835b69`; all 122 prior tests unchanged, five new regressions, 127/127 pass and typecheck passes on Node 24.21.0. [R01 report](../docs/AS-001-R01-DELIVERY.md), [fresh evidence](../docs/evidence/AS-001-R01/verification.json), [original criteria and partial authority recovery](../docs/AS-001-ORIGINAL-RECORDS.md). Final exact delivery HEAD is supplied in the remediation handover and local Git history. Stop for separate assurance: this remediator previously performed IA-002 and must not sign off its own R01 fix. Node 22/clean install/remote CI and full original G1/mandate archival remain incomplete. No push, merge, deploy, live inference or subsequent sprint is authorised.
 
 Founder explicitly approved AS-001 G1, AC1–AC7 and bounded autonomous local engineering in the delivery conversation. Implementation, tests, documentation and local commits are authorised for that sprint. G2 independent acceptance and G3 merge authorisation remain unapproved. This session instruction does not activate [AUT-GRANT-001](../governance/AUT-GRANT-001.md), L1.5/L2, unattended workflows, standing merge rights or future sprint work. Stop at delivery; no push, merge, deploy, paid services, live model execution, system-runtime/dependency changes, branch protection changes or automatic Jira closure.
