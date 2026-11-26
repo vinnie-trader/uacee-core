@@ -98,4 +98,8 @@ Use the [G2 checklist](AS-001-ASSURANCE.md#independent-assurance-checklist--g2-r
 
 Proposed next sprint, after G2 acceptance: design a bounded live paired exact-text slice with explicit FROM/TO configurations, independent oracle, runtime/model attestation requirements, separate run authority and preserved failures. Do not execute it under AS-001. This delivery stops at the approved milestone.
 
+## R01 follow-up — 26 November 2026
+
+This report remains the original AS-001 delivery record. Separately assigned IA-002 found AS001-IA002-F01; human G2 acceptance is withheld. The authorised R01 correction and fresh evidence are documented in the [R01 remediation report](AS-001-R01-DELIVERY.md). The original evidence directory is unchanged. Engineering correction does not close the independent finding or confer G2/G3 authority. Original approval/mandate recovery has an explicitly disclosed completeness limitation in [original records](AS-001-ORIGINAL-RECORDS.md).
+
 Loyalty · Truth · Honour. Live Long and Prosper.
