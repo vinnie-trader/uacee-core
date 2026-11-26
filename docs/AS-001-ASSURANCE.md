@@ -59,7 +59,7 @@ All references below are test-name prefixes in [paired-evaluator.test.ts](../tes
 
 Normal local runtime: Node `v24.21.0`, npm `11.19.0`. No Node 22 executable was found in the checked conventional Homebrew, nvm, mise or fnm installation locations. No runtime/dependency installation or version change was attempted. This is not an exhaustive search of the machine.
 
-The workflow retains `node-version: '22'`. Static review found no newly introduced API requiring Node 24. The existing provenance fault-injection test uses `mock.module` and starts its child with `--experimental-test-module-mocks`. [Official Node 22 documentation](https://nodejs.org/download/release/v22.21.0/docs/api/cli.html#--experimental-test-module-mocks) records the flag from 22.3.0. This documents a capability requirement, **not** an executed compatibility result. Node 22 execution, a fresh lockfile install and the full declared Node >=20 range remain unverified in this sprint. The broad engine declaration is retained, not newly certified. Do not skip the fault-injection test to obtain a pass.
+The workflow retains `node-version: '22'`. Static review found no newly introduced API requiring Node 24. The existing provenance fault-injection test uses `mock.module` and starts its child with `--experimental-test-module-mocks`. [Official Node 22 documentation](https://nodejs.org/download/release/v22.21.0/docs/api/cli.html#--experimental-test-module-mocks) records the flag from 22.3.0. At original delivery, Node 22 execution was unverified; the Founder-authorised closure update independently records Node 22.23.5 typecheck and full-suite execution. A fresh lockfile install and the full declared Node >=20 range remain unverified. The broad engine declaration is retained, not newly certified. Do not skip the fault-injection test to obtain a pass.
 
 ## Independent assurance checklist — G2 remains pending
 
@@ -91,5 +91,34 @@ The tables above preserve the original delivery self-review. IA-002 subsequently
 The full original AC1–AC7 table was recovered from the archived planning response and copied into [original records](AS-001-ORIGINAL-RECORDS.md). Original G1/additional-condition and original mandate user messages are only available as API-truncated excerpts; full archival of those remains incomplete. [Current authority records](AS-001-R01-AUTHORITY.md) preserve the complete later IA-002 instruction and R01 work order. No missing condition is waived or reconstructed as an original.
 
 R01 is engineering self-verification. The remediator previously performed IA-002 in this conversation and is no longer independent for R01 assurance. G2 remains withheld, G3 unapproved; only an authorised human can dispose of those gates. The original checklist remains applicable. No readiness claim, live model, push, merge, deployment, dependency/runtime installation or governance activation occurred.
+
+## Founder-authorised assurance-closure update — 26 November 2026
+
+This additive section records the bounded closure work authorised by the Founder. Historical delivery, R01 and raw evidence records are preserved unchanged except for the syntax correction explicitly identified below.
+
+### Closure findings
+
+| Finding | Verified position | Disposition |
+|---|---|---|
+| IA-F01 | Founder acknowledgement is recorded for the independently verified technical remediation. Node 22.23.5 typecheck and the complete 127-test suite passed; the focused F01 suite passed 5/5. Historical defect and retest evidence remain in [R01 verification](evidence/AS-001-R01/verification.json), [F01 tests](../tests/paired-unknown-fields.test.ts) and the defect catalogue. | Technical remediation acknowledged; no automatic defect closure or G2 approval |
+| IA-F02 | The publication derivative manifest had one trailing comma in `transformations`, making it invalid JSON. The comma was removed. All four recorded source/derivative SHA-256 pairs were independently recomputed and matched their recorded values. | Corrected and machine-parseable; historical raw evidence preserved |
+| IA-F03 | Superman directly retrieved authenticated GitHub Actions metadata and logs through the ChatGPT GitHub connector and supplied them to Codex. Run `45856920394`, job `140037615555`, PR #16 completed successfully on Node `22.23.5` / npm `10.9.9`; clean install, typecheck, 127/127 regression, profile validation and semantic blocking assertion passed. The job checked out merge ref `refs/remotes/pull/16/merge` at `a41c7054acc8a921dd3b60ef0988e229e420a9ce`, with feature head `30cf4eb68b865737be1a2821df6747522c9914c1` and base `82cc8c9417270d38ff23a1b850528ac3f60d0f44`. This is authenticated evidence supplied by Superman, not directly retrieved by Codex. | Verified for PR merge-ref CI; no standalone feature-head or post-merge-main claim |
+| IA-F04 | The unavailable original records are precisely: the complete Founder G1/additional-assurance-condition message and the complete original independent-assurance mandate. Only API-truncated excerpts are preserved in [original records](AS-001-ORIGINAL-RECORDS.md). | Founder accepted this as a disclosed residual historical archival limitation; no reconstruction, authentication or retrospective grant |
+
+### Updated AC1–AC7 position
+
+| AC | Assurance-closure position |
+|---|---|
+| AC1 | Prospectively ratified for AS-001: technical traceability and F01 retest are independently verified; complete original authority records remain unavailable. |
+| AC2 | Pass for the bounded synthetic scope: all seven authored scenarios were independently reproduced; this is not live inference. |
+| AC3 | Pass after correction for the recorded derivative set: manifest parses and all four source/derivative hash pairs match. |
+| AC4 | Pass for executed regression scope: Node 22 typecheck and 127/127 tests pass; no live model execution occurred. Historical baseline-preservation evidence remains separately attributed. |
+| AC5 | Pass for authenticated PR merge-ref coverage: run `45856920394`, job `140037615555`, checked out `refs/remotes/pull/16/merge` at `a41c7054acc8a921dd3b60ef0988e229e420a9ce` and passed all required checks. This is not standalone raw feature-head CI and not post-merge main CI. |
+| AC6 | Pass for the authorised reconciliation scope: records are updated and historical evidence preserved; the IA-F04 archival limitation remains disclosed. |
+| AC7 | Prospectively ratified for AS-001: delivery, independent technical verification and authenticated PR merge-ref CI are recorded; merge authority remains pending. |
+
+### Founder decision boundary
+
+Founder has approved the prospective ratification for AS-001 only. Recommended G2 disposition remains **HOLD**. G3 remains **NOT AUTHORISED**. No merge, push, deployment, live inference, dependency change, repository-protection change or new sprint is authorised by this update. The ratification does not reconstruct historical authority or establish scientific replacement readiness.
 
 LTH — Loyalty · Truth · Honour.
