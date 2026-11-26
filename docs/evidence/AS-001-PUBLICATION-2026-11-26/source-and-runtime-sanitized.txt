@@ -1,0 +1,18 @@
+verification_root=<VERIFICATION_TEMP_ROOT>
+base_commit=2a4b9924df1dd3a04837c149f7eb54036385162b
+
+source_status=
+ M .github/workflows/profile-validation.yml
+ M README.md
+ M package-lock.json
+ M package.json
+?? .node-version
+?? docs/evidence/AS-001-IA-004/npm-ci.txt
+?? docs/evidence/AS-001-IA-004/npm-test.txt
+?? docs/evidence/AS-001-IA-004/typecheck.txt
+?? docs/evidence/AS-001-IA-004/verification.json
+?? scripts/activate-node22.sh
+node=v22.23.5
+npm=10.9.9
+node_executable=<UACEE_NODE22_RUNTIME>/bin/node
+npm_executable=<UACEE_NODE22_RUNTIME>/bin/npm
