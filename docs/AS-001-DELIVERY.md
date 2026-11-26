@@ -1,6 +1,6 @@
 # AS-001 — Phase C sprint delivery
 
-**Engineering delivery prepared for independent assurance. G2 and G3 are pending.**
+**Engineering delivery accepted at G2 for the bounded synthetic evaluation scope. G3 remains unauthorised.**
 
 G1: founder explicitly approved AC1–AC7 and autonomous in-scope design, implementation, investigation, testing, documentation and local commits in the AS-001 Sprint Authorisation conversation. No standing grant, merge authority or next sprint is inferred. This report is AI self-review; it does not declare independent acceptance or model readiness.
 
@@ -103,3 +103,22 @@ Proposed next sprint, after G2 acceptance: design a bounded live paired exact-te
 This report remains the original AS-001 delivery record. Separately assigned IA-002 found AS001-IA002-F01; human G2 acceptance is withheld. The authorised R01 correction and fresh evidence are documented in the [R01 remediation report](AS-001-R01-DELIVERY.md). The original evidence directory is unchanged. Engineering correction does not close the independent finding or confer G2/G3 authority. Original approval/mandate recovery has an explicitly disclosed completeness limitation in [original records](AS-001-ORIGINAL-RECORDS.md).
 
 Loyalty · Truth · Honour. Live Long and Prosper.
+
+## Founder G2 acceptance addendum — 26 November 2026
+
+This original delivery record is supplemented by the Founder decision recorded at `2026-11-26T18:36:00Z`: **G2 APPROVED — BOUNDED SYNTHETIC EVALUATION SCOPE** for AS-001 against AC1–AC7, subject to the documented residual risks and limitations.
+
+Final candidate evidence supplied by the Founder and authenticatedly retrieved by Superman through the ChatGPT GitHub connector:
+
+| Field | Verified value |
+|---|---|
+| Feature HEAD | `b488286fee147e7ea677fe76ed8161a47604affd` |
+| GitHub Actions run / job | `45868732613` / `140078277240` |
+| Actual PR merge-ref checkout | `d1c12531a6a94ba944403982863700efe4796b0e` |
+| Base SHA | `82cc8c9417270d38ff23a1b850528ac3f60d0f44` |
+| Runtime | Node `22.23.5`, npm `10.9.9` |
+| Outcomes | Clean install, typecheck, profile validation, semantic preflight and 127/127 regression passed; zero failures, skips or cancellations |
+
+This is PR merge-ref evidence, not post-merge main verification. G2 does not establish production readiness, scientific validity, model replacement readiness or merge authority. Residual risks C01–C08 remain open as documented risks and future improvement opportunities. G3 remains **NOT AUTHORISED**. No merge, push, deployment, new implementation, dependency change or live inference is authorised.
+
+The next decision boundary is recorded in [AS-001-G3-DECISION-BRIEF](AS-001-G3-DECISION-BRIEF.md).

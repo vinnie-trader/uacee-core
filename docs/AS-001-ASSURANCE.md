@@ -1,6 +1,6 @@
 # AS-001 — Assurance traceability and G2 checklist
 
-Status: AI engineering self-review; independent acceptance pending. G1 approval is the founder's explicit AS-001 Sprint Authorisation in the delivery conversation. G2 Independent Acceptance and G3 Merge Authorisation are separate and unapproved. No Jira issue is closed by this document.
+Status: Final assurance record with Founder G2 acceptance for the bounded synthetic evaluation scope. G1 approval is the founder's explicit AS-001 Sprint Authorisation in the delivery conversation. G3 Merge Authorisation remains separate and unauthorised. No Jira issue is closed by this document.
 
 Baseline: `b90c92230f9394b73fb6f192a7c98fe89839a74e`, CED-WO-001 assurance-fix commit. The original implementation commit is `d070a186b56c17ec2535b69d5e696b85cc442a62`; their parent is remote main `82cc8c9417270d38ff23a1b850528ac3f60d0f44` as freshly fetched in Phase A. AS-001 implementation commit: `bcd1ccbf991da32d901139d39e9ae45186d8ec6e`.
 
@@ -117,8 +117,16 @@ This additive section records the bounded closure work authorised by the Founder
 | AC6 | Pass for the authorised reconciliation scope: records are updated and historical evidence preserved; the IA-F04 archival limitation remains disclosed. |
 | AC7 | Prospectively ratified for AS-001: delivery, independent technical verification and authenticated PR merge-ref CI are recorded; merge authority remains pending. |
 
-### Founder decision boundary
+### Initial Founder decision boundary — superseded by G2 acceptance below
 
-Founder has approved the prospective ratification for AS-001 only. Recommended G2 disposition remains **HOLD**. G3 remains **NOT AUTHORISED**. No merge, push, deployment, live inference, dependency change, repository-protection change or new sprint is authorised by this update. The ratification does not reconstruct historical authority or establish scientific replacement readiness.
+Founder had approved the prospective ratification for AS-001 only at this earlier boundary. The subsequent G2 acceptance is recorded below. G3 remains **NOT AUTHORISED**. No merge, push, deployment, live inference, dependency change, repository-protection change or new sprint is authorised by this update. The ratification does not reconstruct historical authority or establish scientific replacement readiness.
 
 LTH — Loyalty · Truth · Honour.
+
+## Founder G2 acceptance — 26 November 2026
+
+At `2026-11-26T18:36:00Z`, the Founder approved G2 for AS-001's bounded synthetic evaluation scope against AC1–AC7, subject to the documented residual risks and limitations. The decision was supplied directly by the Founder; no approval reference was provided and none is fabricated.
+
+The final candidate evidence supplied by the Founder is authenticated CI evidence retrieved by Superman through the ChatGPT GitHub connector: feature head `b488286fee147e7ea677fe76ed8161a47604affd`, run `45868732613`, job `140078277240`, actual PR merge-ref checkout `d1c12531a6a94ba944403982863700efe4796b0e`, base `82cc8c9417270d38ff23a1b850528ac3f60d0f44`, Node `22.23.5`, npm `10.9.9`, 127/127 regression, zero failures/skips/cancellations, clean dependency installation, planning-profile validation and semantic-preflight assertion all passing. This evidence is attributed to Superman's authenticated retrieval, not direct Codex retrieval.
+
+G2 acceptance is limited to AS-001's bounded synthetic evaluation scope. It does not establish production readiness, scientific validity, model replacement readiness, branch protection, post-merge verification or merge authority. Residual risks C01–C08 remain open as risks and future improvement opportunities, not newly confirmed implementation defects. G3 remains **NOT AUTHORISED**. The [G3 decision brief](AS-001-G3-DECISION-BRIEF.md) records the next decision boundary.
