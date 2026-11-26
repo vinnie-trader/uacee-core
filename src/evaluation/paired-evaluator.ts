@@ -179,7 +179,7 @@ const digestOf = (value: unknown): string => sha256(canonical(value));
 const allowed = (value: Record<string, unknown>, keys: readonly string[], path: string): PairFinding | null => {
   const allowedKeys = new Set(keys);
   const unknown = Object.keys(value).find(key => !allowedKeys.has(key));
-  return unknown ? { code: 'UNKNOWN_FIELD', path, message: 'unexpected field' } : null;
+  return unknown !== undefined ? { code: 'UNKNOWN_FIELD', path, message: 'unexpected field' } : null;
 };
 
 const blockedEvidence = (): InferenceEvidence => ({ ok: false, status: 'BLOCKED', code: 'REQUEST_UNAVAILABLE', elapsedMs: 0 });
