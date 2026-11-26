@@ -14,4 +14,10 @@
 
 **Record status:** Open for verification. No claim that revised PR #5 CI is passing, no merge approval implied. Capture actual CI run and post-merge evidence in Jira before changing lifecycle state.
 
+## AS-001 reconciliation — 25 November 2026
+
+The table and status above preserve the original historical checkpoint. At AS-001 baseline `b90c92230f9394b73fb6f192a7c98fe89839a74e`, fresh normal-runtime local regression ran 110 tests, all passed; the delivered suite adds 12 CLI tests and passes 122/122. This includes the adapter regressions rejecting nonempty truncated content, reasoning-only length exhaustion and missing completion reason. [Raw sprint test evidence](../docs/evidence/AS-001/npm-test.txt) and [assurance matrix](../docs/AS-001-ASSURANCE.md) record the current local evidence.
+
+F003's code correction is now supported by fresh deterministic local tests. This does not reproduce the original machine observation, verify historical PR5 CI at its exact head, prove a model defect or authorise closure. F001 remains INCONCLUSIVE as to the historical cause; F002 remains a confirmed operator-reported observation with provisional attribution. No real inference was repeated, no original output/verdict was modified, and SCRUM-13 remains subject to human disposition.
+
 **Governance:** [DEFECT-001](../governance/DEFECT-001.md). Severity/priority should be assigned during triage rather than invented from this log.

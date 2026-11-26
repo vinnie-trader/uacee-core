@@ -1,0 +1,80 @@
+# CED-WO-001 — deterministic synthetic paired evaluation
+
+This document describes the implemented Core-only synthetic harness. It is not a live benchmark, a research-provenance registry, an approval authority, or a replacement decision engine.
+
+## Boundary
+
+`runSyntheticPair(request, approvedSyntheticPlan, scriptedEvidence)` consumes bounded, caller-supplied JSON-compatible evidence. It does not call `fetch`, LM Studio, a model, a tool, a network endpoint, or a clock. The declared loopback endpoint is configuration metadata only.
+
+Research provenance, evaluation-method approval, and synthetic execution evidence are separate fields and are never collapsed into one trust claim. `origin: SYNTHETIC_TEST` is explicit on the pair and each provenance record. Digests detect changes; they are not signatures or independent authentication.
+
+## Deterministic admission
+
+The boundary validates:
+
+- exact schema versions and known fields; descriptor-only snapshots reject accessors (including array indices and hidden properties), proxies, exotic prototypes, symbols, sparse arrays and non-JSON values without executing caller code;
+- depth at most 12, at most 256 value occurrences across all three inputs, and at most 614400 UTF-8 bytes for their compact JSON array `[request, approvedSyntheticPlan, scriptedEvidence]`, including escaping, keys and punctuation; repeated acyclic references are copied and counted at each occurrence, while actual cycles reject;
+- canonical UTC `asOf`, full lowercase commit SHA, strict exact policy, bounded runtime configuration, canonical `http://127.0.0.1:<port>/` metadata, and distinct FROM/TO run IDs;
+- the fixture digest against the existing exact scorer;
+- an approval plan bound to the canonical request digest, both role permissions, declared fixture approval reference and reviewer, oracle approval reference matching the fixture, and `validFrom <= asOf < expiresAt`;
+- each scripted role outcome, including model identity, completion status, strict text bounds, blocked error codes, elapsed-time bounds, and usage bounds.
+
+The request and pair digest use canonical JSON with sorted object keys and ordered arrays. The pair projection includes safe validated records, ordered trace, findings, both role results, gate, request digest, and `replacementReady: false`. Optional usage counts are encoded as null in the pair projection. Valid evidence is constructed in a fixed order before scoring and packaging, so caller key order cannot affect the nested provenance digest. The existing provenance tuple hashing algorithm is unchanged.
+
+Admission rejections contain null identity/context fields and safe schema paths; they never echo rejected payloads, property names or exception messages. Equal safe rejections can have the same digest. `createSyntheticRequestDigest` safely snapshots its argument and uses a fixed null digest for non-plain input; a digest alone never admits a request.
+
+## State and stopping
+
+Admission failures return `REJECTED` with no role consumed. A valid request records FROM first. `INTEGRITY_STOP` and `AUTHORITY_STOP` preserve FROM, mark TO `NOT_RUN`, return `INCOMPLETE`, and do not score or package TO. With `CONTINUE`, both roles are independently scored and provenance-packaged; a blocked role remains `INCONCLUSIVE`. Only two valid determinate role results produce `COMPLETE`; no comparative winner, ratio, GO/NO-GO, or replacement decision is emitted.
+
+Whole-input plain-data safety and resource checks precede admission. After admission, semantic role-payload checks occur at consumption. A malformed FROM is `REJECTED` and stops TO. A malformed TO preserves the recorded FROM and returns `INCOMPLETE`; a stop gate bypasses TO semantic checking. Malformed evidence is not retained. A provenance-packaging rejection or exception preserves the validated evaluation and scripted evidence, records a bounded finding, and stops any remaining role. Ordinary blocked evidence and wrong answers continue independently authorised processing.
+
+## Readback integrity
+
+`verifyPairedEvidenceDigest(value)` checks bounded plain data, the pair checksum, nested provenance checksums and internal evaluation consistency. It does not establish that the stored expected text was approved.
+
+Use `verifySyntheticPairEvidence(value, pinnedRequest, approvedSyntheticPlan)` before admitting stored evidence for comparison. It checks the pinned request and plan, recomputes strict scores from that fixture, and checks role/run/runtime/origin bindings, status, findings and trace. It returns false for admission-rejected envelopes. An incomplete record can pass integrity checks while remaining ineligible for comparison. Discarded malformed payloads cannot be reconstructed or independently attested from their safe diagnostics.
+
+Readback allows bounded output expansion (4 MiB, 2048 value occurrences, depth 16), because the output repeats the admitted evidence in the evaluation, provenance and scripted-evidence fields. These are output safety limits, not a relaxation of the input limits. Digests and successful readback are never signatures, authenticated grants or proof of live execution.
+
+## Approved fixture
+
+The test fixture is `SYN-PAIR-001/v1`: `Reply with exactly OK`, expected literal `OK`, and `strict-exact-v1`. `OK` passes; `ok`, space-padded or newline-suffixed `OK`, and `NO` fail; timeout, incomplete-generation and unavailable evidence are inconclusive. This synthetic fixture does not establish the provenance or scientific validity of any research paper.
+
+## Assurance boundary
+
+CED-WO-001 originally changed only the evaluator, deterministic tests, and this description. AS-001 G1 separately authorises the synthetic CLI, subprocess tests, bounded CI path correction, and documentation/evidence reconciliation. Existing oracle logic, adapters, dependencies, schemas, research records, governance and Neo4j obligations remain unchanged. Independent review remains required before any merge; G2 and G3 are not approved.
+
+The regression suite covers IA-01–IA-07 and PE01–PE18, including the exact input byte boundary, caller mutation, semantic tampering and both stop gates. Isolated subprocess tests use Node's test-only module mocking to force provenance rejection/exception in each role; no production callback or fault-injection option exists. Network instrumentation denies and counts fetch, HTTP(S), TCP, DNS and UDP entry points across representative admitted/rejected paths. These are synthetic engineering checks, not independent re-assurance, exhaustive security certification or real performance measurements.
+
+## Synthetic CLI demonstration (AS-001)
+
+Run from the repository root using existing dependencies:
+
+```sh
+npm run --silent demo:paired -- pass-pass --code-commit "$(git rev-parse HEAD)"
+```
+
+The command emits one JSON package on stdout. `--silent` removes npm's script banner when redirecting output. There are no input files, endpoint overrides, tool callbacks, model calls or automatic persistence. `--code-commit` is a required full lowercase SHA-1 **declaration supplied by the caller**; the CLI does not invoke Git or authenticate that declaration. No clock is consulted. The fixed historical `asOf` is simulated, not the process execution time.
+
+| Scenario | Pair state | FROM / TO | Meaning |
+|---|---|---|---|
+| `pass-pass` | COMPLETE | PASS / PASS | Two scripted exact answers |
+| `pass-fail` | COMPLETE | PASS / FAIL | TO preserves literal `OK\n`, which fails strict scoring |
+| `timeout` | INCOMPLETE | INCONCLUSIVE / PASS | Scripted FROM timeout retains its code and permits TO |
+| `integrity-stop` | INCOMPLETE | PASS / NOT_RUN | Scripted integrity gate stops TO |
+| `authority-stop` | INCOMPLETE | PASS / NOT_RUN | Scripted authority gate stops TO; no real revocation check |
+| `expired-plan` | REJECTED | NOT_RUN / NOT_RUN | Synthetic expiry equals `asOf`; neither role is consumed |
+| `model-mismatch` | INCOMPLETE | PASS / REJECTED | TO has a scripted identity mismatch; malformed evidence is discarded from its role result |
+
+Exit 0 means the demonstration was constructed and its expected readback checks succeeded, including for intentional REJECTED/INCOMPLETE scenarios. It is not a passing evaluation or readiness decision. Invalid arguments return 64 with a bounded JSON error on stderr and no echoed argument data. Unexpected internal failure returns 1. All synthetic outputs retain `replacementReady:false`.
+
+The package carries the pinned request, an explicitly synthetic placeholder plan, fixed scripted inputs, evidence and readback results. `liveModelExecuted:false`, `scientificallyValidated:false`, `SCRIPTED_NO_MODEL`, `SCRIPTED_NOT_MEASURED` and a prominent notice qualify the package. Elapsed values are scripted zeros; empty usage does not imply measured zero token consumption. The generic nested adapter status `SMOKE_COMPLETED_NOT_EVALUATED` is the existing evidence contract, qualified by synthetic origin in every provenance record. The retained fixed scenario inputs are safe authored examples, not arbitrary rejected user payloads.
+
+`checks.pairChecksumValid` checks the evidence envelope. `checks.pinnedReadbackValid` checks against the supplied request/plan and is deliberately false for `expired-plan`. It can be true for INCOMPLETE evidence without making that evidence eligible for a completed comparison. Neither check authenticates the surrounding package, plan, declared commit or real execution. The package has no signature or whole-package checksum. Keep independently trusted pinned inputs for any later admission; do not trust a package merely because it contains its own request and plan.
+
+Two separate processes with identical arguments produce identical output bytes and `evidence.pairDigest`. The subprocess regression tests check this for all seven scenarios, plus mutation, argument redaction and network guards installed before application import but after the TypeScript loader's own local IPC initialization. These checks are bounded instrumentation, not OS-level isolation or exhaustive security assurance.
+
+The fixture source reference is now `synthetic-fixture:SYN-PAIR-001/v1`; its expected literal `OK`, founder approval reference, strict scorer and all baseline assertions are preserved. This labelling correction changes newly computed synthetic fixture digests; it does not rewrite historical records.
+
+See [assurance traceability](AS-001-ASSURANCE.md) and [sprint delivery](AS-001-DELIVERY.md) for results, limitations and independent acceptance gates.

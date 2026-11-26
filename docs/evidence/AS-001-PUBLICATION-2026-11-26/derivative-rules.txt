@@ -1,0 +1,8 @@
+Publication-safe derivative rules:
+
+1. Preserve original raw evidence byte-for-byte in the private audit archive.
+2. Replace the personal runtime installation prefix with `<UACEE_NODE22_RUNTIME>`.
+3. Replace temporary verification roots with `<VERIFICATION_TEMP_ROOT>`.
+4. Do not alter test outcomes, commands, hashes, commit declarations, or historical evidence.
+5. Hash every derivative independently and record its source hash and transformation in derivative-manifest.json.
+6. Derivatives are publication-safe presentation copies, not replacements for raw evidence.

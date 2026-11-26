@@ -1,0 +1,107 @@
+{
+  "kind": "AS001_ENVIRONMENT_AND_REWORK_HISTORY",
+  "source": "Summaries transcribed from actual tool outputs in the delivery conversation; not reconstructed raw log exports",
+  "baselineCommit": "b90c92230f9394b73fb6f192a7c98fe89839a74e",
+  "observations": [
+    {
+      "phase": "A",
+      "command": "Bundled Node 24.22.1 --import tsx --test tests/*.test.ts, restricted environment",
+      "tests": 110,
+      "passed": 89,
+      "failed": 21,
+      "skipped": 0,
+      "exitCode": 1,
+      "observedError": "listen EPERM: operation not permitted 127.0.0.1",
+      "disposition": "Environmental loopback restriction; no source/assertion changes made to resolve these failures"
+    },
+    {
+      "phase": "A",
+      "command": "Same bundled runtime and suite with mock-server loopback permission",
+      "tests": 110,
+      "passed": 110,
+      "failed": 0,
+      "skipped": 0,
+      "exitCode": 0,
+      "durationMsReportedByRunner": 753.280084
+    },
+    {
+      "phase": "A",
+      "command": "npm run typecheck && npm test, normal Node 24.21.0/npm 11.19.0 with required access",
+      "typecheckExitCode": 0,
+      "tests": 110,
+      "passed": 110,
+      "failed": 0,
+      "skipped": 0,
+      "exitCode": 0,
+      "durationMsReportedByRunner": 649.337125
+    },
+    {
+      "phase": "A",
+      "observation": "Restricted Git invocation reported xcode-select developer tools unavailable; permitted read-only invocation and subsequent git fetch --no-prune origin succeeded",
+      "disposition": "Restricted filesystem view; no developer tools installed and checkout preserved"
+    },
+    {
+      "phase": "B",
+      "command": "npm run typecheck && node --import tsx --test tests/synthetic-pair-cli.test.ts",
+      "typecheckExitCode": 0,
+      "tests": 12,
+      "passed": 11,
+      "failed": 1,
+      "exitCode": 1,
+      "durationMsReportedByRunner": 2904.569375,
+      "observedError": "ERR_INVALID_ARG_VALUE: createRequire received a data URL",
+      "finding": "AS001-F08",
+      "disposition": "Corrected test preloader base path; assertions preserved"
+    },
+    {
+      "phase": "B",
+      "command": "node --import tsx --test tests/synthetic-pair-cli.test.ts after preloader path correction",
+      "tests": 12,
+      "passed": 11,
+      "failed": 1,
+      "exitCode": 1,
+      "durationMsReportedByRunner": 3059.345084,
+      "observedError": "SYNTHETIC_NETWORK_CALLS=2",
+      "finding": "AS001-F09",
+      "investigation": "Stack traces identified tsx/dist/client-XItNFmsq.cjs and tsx/dist/require-CBjy4Foe.mjs connectToServer during loader initialization, before CLI application import",
+      "disposition": "Initialize loader first, then install guards before application import/execution; zero-call assertion preserved, no counter reset or application allowlist"
+    },
+    {
+      "phase": "B",
+      "command": "node --import tsx --test --test-name-pattern='zero instrumented network' tests/synthetic-pair-cli.test.ts",
+      "tests": 1,
+      "passed": 1,
+      "failed": 0,
+      "exitCode": 0,
+      "durationMsReportedByRunner": 922.627834
+    },
+    {
+      "phase": "B",
+      "command": "npm run typecheck && npm test after both harness corrections",
+      "typecheckExitCode": 0,
+      "tests": 122,
+      "passed": 122,
+      "failed": 0,
+      "skipped": 0,
+      "exitCode": 0,
+      "durationMsReportedByRunner": 3863.464125,
+      "rawOutput": "npm-test.txt"
+    }
+  ],
+  "node22": {
+    "executed": false,
+    "checkedLocations": ["/usr/local/bin/node", "/usr/local/Cellar", "/opt/homebrew/Cellar", "~/.nvm/versions/node", "~/.local/share/mise/installs/node", "~/.local/share/fnm/node-versions"],
+    "result": "Normal executable is Node 24.21.0; no Node 22 found in checked conventional locations, not an exhaustive machine search",
+    "runtimeInstalledOrChanged": false
+  },
+  "humanInterventionsAfterG1": 0,
+  "approvalReviewRejectionsObserved": 0,
+  "permissionPromptLatency": null,
+  "permissionPromptLatencyUnavailableReason": "Not independently instrumented",
+  "tokenConsumption": null,
+  "creditConsumption": null,
+  "billingUnavailableReason": "No reliable per-sprint token/credit/billing telemetry exposed",
+  "liveModelExecuted": false,
+  "scientificallyValidated": false,
+  "replacementReady": false
+}

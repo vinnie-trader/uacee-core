@@ -1,0 +1,1643 @@
+{
+  "kind": "AS001_R01_SYNTHETIC_PACKAGES",
+  "codeCommit": "5674d4fbe6af050addf1b2757388e23bca835b69",
+  "origin": "SYNTHETIC_TEST",
+  "liveModelExecuted": false,
+  "scientificallyValidated": false,
+  "replacementReady": false,
+  "packages": [
+    {
+      "schemaVersion": "1.0",
+      "kind": "SYNTHETIC_PAIR_DEMONSTRATION",
+      "origin": "SYNTHETIC_TEST",
+      "executionMode": "SCRIPTED_NO_MODEL",
+      "liveModelExecuted": false,
+      "scientificallyValidated": false,
+      "replacementReady": false,
+      "notice": "SYNTHETIC ONLY: scripted outcomes; no model execution, measured performance, authenticated authority or replacement decision.",
+      "metadataTrust": "CALLER_DECLARED_UNAUTHENTICATED",
+      "timeMeaning": "FIXED_SYNTHETIC_AS_OF",
+      "metricMeaning": "SCRIPTED_NOT_MEASURED",
+      "scenario": "pass-pass",
+      "request": {
+        "schemaVersion": "1.0",
+        "pairId": "synthetic-demo-pass-pass",
+        "codeCommit": "5674d4fbe6af050addf1b2757388e23bca835b69",
+        "fixture": {
+          "schemaVersion": "1.0",
+          "fixtureId": "SYN-PAIR-001",
+          "fixtureVersion": "v1",
+          "taskType": "exact-text",
+          "prompt": "Reply with exactly OK",
+          "expectedText": "OK",
+          "oracle": {
+            "sourceRef": "synthetic-fixture:SYN-PAIR-001/v1",
+            "approvedBy": "founder",
+            "approvalRef": "SCRUM-40/comment/10039"
+          }
+        },
+        "fixtureDigest": "sha256:11604a4b04793c8a2a46bb038be55fc0e3290231265977f11bc7a961d95c4b65",
+        "policy": "strict-exact-v1",
+        "asOf": "2026-11-24T12:00:00.000Z",
+        "from": {
+          "role": "FROM",
+          "runId": "synthetic-from-pass-pass",
+          "modelId": "SCRIPTED_NO_MODEL",
+          "endpoint": "http://127.0.0.1:1234/",
+          "temperature": 0,
+          "timeoutMs": 60000,
+          "maxOutputTokens": 256
+        },
+        "to": {
+          "role": "TO",
+          "runId": "synthetic-to-pass-pass",
+          "modelId": "SCRIPTED_NO_MODEL",
+          "endpoint": "http://127.0.0.1:1234/",
+          "temperature": 0,
+          "timeoutMs": 60000,
+          "maxOutputTokens": 256
+        }
+      },
+      "syntheticPlan": {
+        "schemaVersion": "1.0",
+        "origin": "SYNTHETIC_TEST",
+        "requestDigest": "sha256:f6ceac400bac8f6f354ce673f5805bdfb5d245a037a8788f5054c7b256bae47c",
+        "fixtureApprovalRef": "SCRUM-40/comment/10039",
+        "oracleApprovalRef": "SCRUM-40/comment/10039",
+        "reviewer": "SYNTHETIC_PLAN_PLACEHOLDER_NOT_AUTHORITY",
+        "validFrom": "2026-11-24T00:00:00.000Z",
+        "expiresAt": "2026-11-25T00:00:00.000Z",
+        "from": {
+          "role": "FROM",
+          "permission": "RUN_SYNTHETIC",
+          "requestDigest": "sha256:f6ceac400bac8f6f354ce673f5805bdfb5d245a037a8788f5054c7b256bae47c"
+        },
+        "to": {
+          "role": "TO",
+          "permission": "RUN_SYNTHETIC",
+          "requestDigest": "sha256:f6ceac400bac8f6f354ce673f5805bdfb5d245a037a8788f5054c7b256bae47c"
+        }
+      },
+      "scriptedInputs": {
+        "from": {
+          "runId": "synthetic-from-pass-pass",
+          "evidence": {
+            "ok": true,
+            "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+            "modelRequested": "SCRIPTED_NO_MODEL",
+            "modelReturned": "SCRIPTED_NO_MODEL",
+            "finishReason": "stop",
+            "text": "OK",
+            "elapsedMs": 0,
+            "usage": {}
+          }
+        },
+        "to": {
+          "runId": "synthetic-to-pass-pass",
+          "evidence": {
+            "ok": true,
+            "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+            "modelRequested": "SCRIPTED_NO_MODEL",
+            "modelReturned": "SCRIPTED_NO_MODEL",
+            "finishReason": "stop",
+            "text": "OK",
+            "elapsedMs": 0,
+            "usage": {}
+          }
+        },
+        "interRoleGate": "CONTINUE"
+      },
+      "evidence": {
+        "schemaVersion": "1.0",
+        "kind": "SYNTHETIC_PAIRED_EVIDENCE",
+        "pairId": "synthetic-demo-pass-pass",
+        "status": "COMPLETE",
+        "requestDigest": "sha256:f6ceac400bac8f6f354ce673f5805bdfb5d245a037a8788f5054c7b256bae47c",
+        "asOf": "2026-11-24T12:00:00.000Z",
+        "origin": "SYNTHETIC_TEST",
+        "from": {
+          "role": "FROM",
+          "runId": "synthetic-from-pass-pass",
+          "evaluation": {
+            "verdict": "PASS",
+            "reason": "EXACT_MATCH",
+            "fixtureId": "SYN-PAIR-001",
+            "fixtureVersion": "v1",
+            "fixtureDigest": "sha256:11604a4b04793c8a2a46bb038be55fc0e3290231265977f11bc7a961d95c4b65",
+            "oracleSourceRef": "synthetic-fixture:SYN-PAIR-001/v1",
+            "oracleApprovalRef": "SCRUM-40/comment/10039",
+            "expectedText": "OK",
+            "observedText": "OK",
+            "execution": {
+              "ok": true,
+              "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+              "modelRequested": "SCRIPTED_NO_MODEL",
+              "modelReturned": "SCRIPTED_NO_MODEL",
+              "text": "OK",
+              "finishReason": "stop",
+              "elapsedMs": 0,
+              "usage": {}
+            },
+            "replacementReady": false
+          },
+          "scriptedEvidence": {
+            "ok": true,
+            "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+            "modelRequested": "SCRIPTED_NO_MODEL",
+            "modelReturned": "SCRIPTED_NO_MODEL",
+            "text": "OK",
+            "finishReason": "stop",
+            "elapsedMs": 0,
+            "usage": {}
+          },
+          "status": "RECORDED",
+          "provenance": {
+            "schemaVersion": "1.0",
+            "kind": "EVALUATION_EVIDENCE",
+            "role": "FROM",
+            "origin": "SYNTHETIC_TEST",
+            "capturedAt": "2026-11-24T12:00:00.000Z",
+            "codeCommit": "5674d4fbe6af050addf1b2757388e23bca835b69",
+            "runtime": {
+              "adapter": "lmstudio-smoke-v1",
+              "endpoint": "http://127.0.0.1:1234/",
+              "modelId": "SCRIPTED_NO_MODEL",
+              "temperature": 0,
+              "timeoutMs": 60000,
+              "maxOutputTokens": 256
+            },
+            "evaluation": {
+              "verdict": "PASS",
+              "reason": "EXACT_MATCH",
+              "fixtureId": "SYN-PAIR-001",
+              "fixtureVersion": "v1",
+              "fixtureDigest": "sha256:11604a4b04793c8a2a46bb038be55fc0e3290231265977f11bc7a961d95c4b65",
+              "oracleSourceRef": "synthetic-fixture:SYN-PAIR-001/v1",
+              "oracleApprovalRef": "SCRUM-40/comment/10039",
+              "expectedText": "OK",
+              "observedText": "OK",
+              "execution": {
+                "ok": true,
+                "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+                "modelRequested": "SCRIPTED_NO_MODEL",
+                "modelReturned": "SCRIPTED_NO_MODEL",
+                "text": "OK",
+                "finishReason": "stop",
+                "elapsedMs": 0,
+                "usage": {}
+              },
+              "replacementReady": false
+            },
+            "recordDigest": "sha256:c96df88aac49e62e8db21d15b73601e0333137dd655d8003636c739f67129491",
+            "replacementReady": false
+          },
+          "findings": []
+        },
+        "to": {
+          "role": "TO",
+          "runId": "synthetic-to-pass-pass",
+          "evaluation": {
+            "verdict": "PASS",
+            "reason": "EXACT_MATCH",
+            "fixtureId": "SYN-PAIR-001",
+            "fixtureVersion": "v1",
+            "fixtureDigest": "sha256:11604a4b04793c8a2a46bb038be55fc0e3290231265977f11bc7a961d95c4b65",
+            "oracleSourceRef": "synthetic-fixture:SYN-PAIR-001/v1",
+            "oracleApprovalRef": "SCRUM-40/comment/10039",
+            "expectedText": "OK",
+            "observedText": "OK",
+            "execution": {
+              "ok": true,
+              "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+              "modelRequested": "SCRIPTED_NO_MODEL",
+              "modelReturned": "SCRIPTED_NO_MODEL",
+              "text": "OK",
+              "finishReason": "stop",
+              "elapsedMs": 0,
+              "usage": {}
+            },
+            "replacementReady": false
+          },
+          "scriptedEvidence": {
+            "ok": true,
+            "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+            "modelRequested": "SCRIPTED_NO_MODEL",
+            "modelReturned": "SCRIPTED_NO_MODEL",
+            "text": "OK",
+            "finishReason": "stop",
+            "elapsedMs": 0,
+            "usage": {}
+          },
+          "status": "RECORDED",
+          "provenance": {
+            "schemaVersion": "1.0",
+            "kind": "EVALUATION_EVIDENCE",
+            "role": "TO",
+            "origin": "SYNTHETIC_TEST",
+            "capturedAt": "2026-11-24T12:00:00.000Z",
+            "codeCommit": "5674d4fbe6af050addf1b2757388e23bca835b69",
+            "runtime": {
+              "adapter": "lmstudio-smoke-v1",
+              "endpoint": "http://127.0.0.1:1234/",
+              "modelId": "SCRIPTED_NO_MODEL",
+              "temperature": 0,
+              "timeoutMs": 60000,
+              "maxOutputTokens": 256
+            },
+            "evaluation": {
+              "verdict": "PASS",
+              "reason": "EXACT_MATCH",
+              "fixtureId": "SYN-PAIR-001",
+              "fixtureVersion": "v1",
+              "fixtureDigest": "sha256:11604a4b04793c8a2a46bb038be55fc0e3290231265977f11bc7a961d95c4b65",
+              "oracleSourceRef": "synthetic-fixture:SYN-PAIR-001/v1",
+              "oracleApprovalRef": "SCRUM-40/comment/10039",
+              "expectedText": "OK",
+              "observedText": "OK",
+              "execution": {
+                "ok": true,
+                "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+                "modelRequested": "SCRIPTED_NO_MODEL",
+                "modelReturned": "SCRIPTED_NO_MODEL",
+                "text": "OK",
+                "finishReason": "stop",
+                "elapsedMs": 0,
+                "usage": {}
+              },
+              "replacementReady": false
+            },
+            "recordDigest": "sha256:95367fdca6f0b3c580b73103e51613e1f4e6dc816175c5feea55dfedf45bd1b3",
+            "replacementReady": false
+          },
+          "findings": []
+        },
+        "interRoleGate": "CONTINUE",
+        "findings": [],
+        "trace": [
+          "RECEIVED",
+          "ADMITTED",
+          "FROM_RECORDED",
+          "TO_RECORDED"
+        ],
+        "replacementReady": false,
+        "pairDigest": "sha256:2a31e26b20e002c2eb0506dea9e753735b526402c311497b6fee61e4878f43fe"
+      },
+      "checks": {
+        "pairChecksumValid": true,
+        "pinnedReadbackValid": true
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "kind": "SYNTHETIC_PAIR_DEMONSTRATION",
+      "origin": "SYNTHETIC_TEST",
+      "executionMode": "SCRIPTED_NO_MODEL",
+      "liveModelExecuted": false,
+      "scientificallyValidated": false,
+      "replacementReady": false,
+      "notice": "SYNTHETIC ONLY: scripted outcomes; no model execution, measured performance, authenticated authority or replacement decision.",
+      "metadataTrust": "CALLER_DECLARED_UNAUTHENTICATED",
+      "timeMeaning": "FIXED_SYNTHETIC_AS_OF",
+      "metricMeaning": "SCRIPTED_NOT_MEASURED",
+      "scenario": "pass-fail",
+      "request": {
+        "schemaVersion": "1.0",
+        "pairId": "synthetic-demo-pass-fail",
+        "codeCommit": "5674d4fbe6af050addf1b2757388e23bca835b69",
+        "fixture": {
+          "schemaVersion": "1.0",
+          "fixtureId": "SYN-PAIR-001",
+          "fixtureVersion": "v1",
+          "taskType": "exact-text",
+          "prompt": "Reply with exactly OK",
+          "expectedText": "OK",
+          "oracle": {
+            "sourceRef": "synthetic-fixture:SYN-PAIR-001/v1",
+            "approvedBy": "founder",
+            "approvalRef": "SCRUM-40/comment/10039"
+          }
+        },
+        "fixtureDigest": "sha256:11604a4b04793c8a2a46bb038be55fc0e3290231265977f11bc7a961d95c4b65",
+        "policy": "strict-exact-v1",
+        "asOf": "2026-11-24T12:00:00.000Z",
+        "from": {
+          "role": "FROM",
+          "runId": "synthetic-from-pass-fail",
+          "modelId": "SCRIPTED_NO_MODEL",
+          "endpoint": "http://127.0.0.1:1234/",
+          "temperature": 0,
+          "timeoutMs": 60000,
+          "maxOutputTokens": 256
+        },
+        "to": {
+          "role": "TO",
+          "runId": "synthetic-to-pass-fail",
+          "modelId": "SCRIPTED_NO_MODEL",
+          "endpoint": "http://127.0.0.1:1234/",
+          "temperature": 0,
+          "timeoutMs": 60000,
+          "maxOutputTokens": 256
+        }
+      },
+      "syntheticPlan": {
+        "schemaVersion": "1.0",
+        "origin": "SYNTHETIC_TEST",
+        "requestDigest": "sha256:6b5689c85844c46b35640f159594a5e18843ad28a59e0650f7ec26928c58940b",
+        "fixtureApprovalRef": "SCRUM-40/comment/10039",
+        "oracleApprovalRef": "SCRUM-40/comment/10039",
+        "reviewer": "SYNTHETIC_PLAN_PLACEHOLDER_NOT_AUTHORITY",
+        "validFrom": "2026-11-24T00:00:00.000Z",
+        "expiresAt": "2026-11-25T00:00:00.000Z",
+        "from": {
+          "role": "FROM",
+          "permission": "RUN_SYNTHETIC",
+          "requestDigest": "sha256:6b5689c85844c46b35640f159594a5e18843ad28a59e0650f7ec26928c58940b"
+        },
+        "to": {
+          "role": "TO",
+          "permission": "RUN_SYNTHETIC",
+          "requestDigest": "sha256:6b5689c85844c46b35640f159594a5e18843ad28a59e0650f7ec26928c58940b"
+        }
+      },
+      "scriptedInputs": {
+        "from": {
+          "runId": "synthetic-from-pass-fail",
+          "evidence": {
+            "ok": true,
+            "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+            "modelRequested": "SCRIPTED_NO_MODEL",
+            "modelReturned": "SCRIPTED_NO_MODEL",
+            "finishReason": "stop",
+            "text": "OK",
+            "elapsedMs": 0,
+            "usage": {}
+          }
+        },
+        "to": {
+          "runId": "synthetic-to-pass-fail",
+          "evidence": {
+            "ok": true,
+            "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+            "modelRequested": "SCRIPTED_NO_MODEL",
+            "modelReturned": "SCRIPTED_NO_MODEL",
+            "finishReason": "stop",
+            "text": "OK\n",
+            "elapsedMs": 0,
+            "usage": {}
+          }
+        },
+        "interRoleGate": "CONTINUE"
+      },
+      "evidence": {
+        "schemaVersion": "1.0",
+        "kind": "SYNTHETIC_PAIRED_EVIDENCE",
+        "pairId": "synthetic-demo-pass-fail",
+        "status": "COMPLETE",
+        "requestDigest": "sha256:6b5689c85844c46b35640f159594a5e18843ad28a59e0650f7ec26928c58940b",
+        "asOf": "2026-11-24T12:00:00.000Z",
+        "origin": "SYNTHETIC_TEST",
+        "from": {
+          "role": "FROM",
+          "runId": "synthetic-from-pass-fail",
+          "evaluation": {
+            "verdict": "PASS",
+            "reason": "EXACT_MATCH",
+            "fixtureId": "SYN-PAIR-001",
+            "fixtureVersion": "v1",
+            "fixtureDigest": "sha256:11604a4b04793c8a2a46bb038be55fc0e3290231265977f11bc7a961d95c4b65",
+            "oracleSourceRef": "synthetic-fixture:SYN-PAIR-001/v1",
+            "oracleApprovalRef": "SCRUM-40/comment/10039",
+            "expectedText": "OK",
+            "observedText": "OK",
+            "execution": {
+              "ok": true,
+              "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+              "modelRequested": "SCRIPTED_NO_MODEL",
+              "modelReturned": "SCRIPTED_NO_MODEL",
+              "text": "OK",
+              "finishReason": "stop",
+              "elapsedMs": 0,
+              "usage": {}
+            },
+            "replacementReady": false
+          },
+          "scriptedEvidence": {
+            "ok": true,
+            "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+            "modelRequested": "SCRIPTED_NO_MODEL",
+            "modelReturned": "SCRIPTED_NO_MODEL",
+            "text": "OK",
+            "finishReason": "stop",
+            "elapsedMs": 0,
+            "usage": {}
+          },
+          "status": "RECORDED",
+          "provenance": {
+            "schemaVersion": "1.0",
+            "kind": "EVALUATION_EVIDENCE",
+            "role": "FROM",
+            "origin": "SYNTHETIC_TEST",
+            "capturedAt": "2026-11-24T12:00:00.000Z",
+            "codeCommit": "5674d4fbe6af050addf1b2757388e23bca835b69",
+            "runtime": {
+              "adapter": "lmstudio-smoke-v1",
+              "endpoint": "http://127.0.0.1:1234/",
+              "modelId": "SCRIPTED_NO_MODEL",
+              "temperature": 0,
+              "timeoutMs": 60000,
+              "maxOutputTokens": 256
+            },
+            "evaluation": {
+              "verdict": "PASS",
+              "reason": "EXACT_MATCH",
+              "fixtureId": "SYN-PAIR-001",
+              "fixtureVersion": "v1",
+              "fixtureDigest": "sha256:11604a4b04793c8a2a46bb038be55fc0e3290231265977f11bc7a961d95c4b65",
+              "oracleSourceRef": "synthetic-fixture:SYN-PAIR-001/v1",
+              "oracleApprovalRef": "SCRUM-40/comment/10039",
+              "expectedText": "OK",
+              "observedText": "OK",
+              "execution": {
+                "ok": true,
+                "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+                "modelRequested": "SCRIPTED_NO_MODEL",
+                "modelReturned": "SCRIPTED_NO_MODEL",
+                "text": "OK",
+                "finishReason": "stop",
+                "elapsedMs": 0,
+                "usage": {}
+              },
+              "replacementReady": false
+            },
+            "recordDigest": "sha256:c96df88aac49e62e8db21d15b73601e0333137dd655d8003636c739f67129491",
+            "replacementReady": false
+          },
+          "findings": []
+        },
+        "to": {
+          "role": "TO",
+          "runId": "synthetic-to-pass-fail",
+          "evaluation": {
+            "verdict": "FAIL",
+            "reason": "ANSWER_MISMATCH",
+            "fixtureId": "SYN-PAIR-001",
+            "fixtureVersion": "v1",
+            "fixtureDigest": "sha256:11604a4b04793c8a2a46bb038be55fc0e3290231265977f11bc7a961d95c4b65",
+            "oracleSourceRef": "synthetic-fixture:SYN-PAIR-001/v1",
+            "oracleApprovalRef": "SCRUM-40/comment/10039",
+            "expectedText": "OK",
+            "observedText": "OK\n",
+            "execution": {
+              "ok": true,
+              "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+              "modelRequested": "SCRIPTED_NO_MODEL",
+              "modelReturned": "SCRIPTED_NO_MODEL",
+              "text": "OK\n",
+              "finishReason": "stop",
+              "elapsedMs": 0,
+              "usage": {}
+            },
+            "replacementReady": false
+          },
+          "scriptedEvidence": {
+            "ok": true,
+            "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+            "modelRequested": "SCRIPTED_NO_MODEL",
+            "modelReturned": "SCRIPTED_NO_MODEL",
+            "text": "OK\n",
+            "finishReason": "stop",
+            "elapsedMs": 0,
+            "usage": {}
+          },
+          "status": "RECORDED",
+          "provenance": {
+            "schemaVersion": "1.0",
+            "kind": "EVALUATION_EVIDENCE",
+            "role": "TO",
+            "origin": "SYNTHETIC_TEST",
+            "capturedAt": "2026-11-24T12:00:00.000Z",
+            "codeCommit": "5674d4fbe6af050addf1b2757388e23bca835b69",
+            "runtime": {
+              "adapter": "lmstudio-smoke-v1",
+              "endpoint": "http://127.0.0.1:1234/",
+              "modelId": "SCRIPTED_NO_MODEL",
+              "temperature": 0,
+              "timeoutMs": 60000,
+              "maxOutputTokens": 256
+            },
+            "evaluation": {
+              "verdict": "FAIL",
+              "reason": "ANSWER_MISMATCH",
+              "fixtureId": "SYN-PAIR-001",
+              "fixtureVersion": "v1",
+              "fixtureDigest": "sha256:11604a4b04793c8a2a46bb038be55fc0e3290231265977f11bc7a961d95c4b65",
+              "oracleSourceRef": "synthetic-fixture:SYN-PAIR-001/v1",
+              "oracleApprovalRef": "SCRUM-40/comment/10039",
+              "expectedText": "OK",
+              "observedText": "OK\n",
+              "execution": {
+                "ok": true,
+                "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+                "modelRequested": "SCRIPTED_NO_MODEL",
+                "modelReturned": "SCRIPTED_NO_MODEL",
+                "text": "OK\n",
+                "finishReason": "stop",
+                "elapsedMs": 0,
+                "usage": {}
+              },
+              "replacementReady": false
+            },
+            "recordDigest": "sha256:1f3005432d7a313ac62e13ed2f63ffac37fe29ff8c7a28b3a9739dbea4bfbdf3",
+            "replacementReady": false
+          },
+          "findings": []
+        },
+        "interRoleGate": "CONTINUE",
+        "findings": [],
+        "trace": [
+          "RECEIVED",
+          "ADMITTED",
+          "FROM_RECORDED",
+          "TO_RECORDED"
+        ],
+        "replacementReady": false,
+        "pairDigest": "sha256:d6cc8dfab32250ad7b4b2fa529ba37322039ce95ce77aa67a101e8d98e3da1be"
+      },
+      "checks": {
+        "pairChecksumValid": true,
+        "pinnedReadbackValid": true
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "kind": "SYNTHETIC_PAIR_DEMONSTRATION",
+      "origin": "SYNTHETIC_TEST",
+      "executionMode": "SCRIPTED_NO_MODEL",
+      "liveModelExecuted": false,
+      "scientificallyValidated": false,
+      "replacementReady": false,
+      "notice": "SYNTHETIC ONLY: scripted outcomes; no model execution, measured performance, authenticated authority or replacement decision.",
+      "metadataTrust": "CALLER_DECLARED_UNAUTHENTICATED",
+      "timeMeaning": "FIXED_SYNTHETIC_AS_OF",
+      "metricMeaning": "SCRIPTED_NOT_MEASURED",
+      "scenario": "timeout",
+      "request": {
+        "schemaVersion": "1.0",
+        "pairId": "synthetic-demo-timeout",
+        "codeCommit": "5674d4fbe6af050addf1b2757388e23bca835b69",
+        "fixture": {
+          "schemaVersion": "1.0",
+          "fixtureId": "SYN-PAIR-001",
+          "fixtureVersion": "v1",
+          "taskType": "exact-text",
+          "prompt": "Reply with exactly OK",
+          "expectedText": "OK",
+          "oracle": {
+            "sourceRef": "synthetic-fixture:SYN-PAIR-001/v1",
+            "approvedBy": "founder",
+            "approvalRef": "SCRUM-40/comment/10039"
+          }
+        },
+        "fixtureDigest": "sha256:11604a4b04793c8a2a46bb038be55fc0e3290231265977f11bc7a961d95c4b65",
+        "policy": "strict-exact-v1",
+        "asOf": "2026-11-24T12:00:00.000Z",
+        "from": {
+          "role": "FROM",
+          "runId": "synthetic-from-timeout",
+          "modelId": "SCRIPTED_NO_MODEL",
+          "endpoint": "http://127.0.0.1:1234/",
+          "temperature": 0,
+          "timeoutMs": 60000,
+          "maxOutputTokens": 256
+        },
+        "to": {
+          "role": "TO",
+          "runId": "synthetic-to-timeout",
+          "modelId": "SCRIPTED_NO_MODEL",
+          "endpoint": "http://127.0.0.1:1234/",
+          "temperature": 0,
+          "timeoutMs": 60000,
+          "maxOutputTokens": 256
+        }
+      },
+      "syntheticPlan": {
+        "schemaVersion": "1.0",
+        "origin": "SYNTHETIC_TEST",
+        "requestDigest": "sha256:55c8555131f174f15d5d301b2cff5fe75c56dfb462394265a540d61aa473ac7b",
+        "fixtureApprovalRef": "SCRUM-40/comment/10039",
+        "oracleApprovalRef": "SCRUM-40/comment/10039",
+        "reviewer": "SYNTHETIC_PLAN_PLACEHOLDER_NOT_AUTHORITY",
+        "validFrom": "2026-11-24T00:00:00.000Z",
+        "expiresAt": "2026-11-25T00:00:00.000Z",
+        "from": {
+          "role": "FROM",
+          "permission": "RUN_SYNTHETIC",
+          "requestDigest": "sha256:55c8555131f174f15d5d301b2cff5fe75c56dfb462394265a540d61aa473ac7b"
+        },
+        "to": {
+          "role": "TO",
+          "permission": "RUN_SYNTHETIC",
+          "requestDigest": "sha256:55c8555131f174f15d5d301b2cff5fe75c56dfb462394265a540d61aa473ac7b"
+        }
+      },
+      "scriptedInputs": {
+        "from": {
+          "runId": "synthetic-from-timeout",
+          "evidence": {
+            "ok": false,
+            "status": "BLOCKED",
+            "code": "REQUEST_TIMEOUT",
+            "elapsedMs": 0
+          }
+        },
+        "to": {
+          "runId": "synthetic-to-timeout",
+          "evidence": {
+            "ok": true,
+            "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+            "modelRequested": "SCRIPTED_NO_MODEL",
+            "modelReturned": "SCRIPTED_NO_MODEL",
+            "finishReason": "stop",
+            "text": "OK",
+            "elapsedMs": 0,
+            "usage": {}
+          }
+        },
+        "interRoleGate": "CONTINUE"
+      },
+      "evidence": {
+        "schemaVersion": "1.0",
+        "kind": "SYNTHETIC_PAIRED_EVIDENCE",
+        "pairId": "synthetic-demo-timeout",
+        "status": "INCOMPLETE",
+        "requestDigest": "sha256:55c8555131f174f15d5d301b2cff5fe75c56dfb462394265a540d61aa473ac7b",
+        "asOf": "2026-11-24T12:00:00.000Z",
+        "origin": "SYNTHETIC_TEST",
+        "from": {
+          "role": "FROM",
+          "runId": "synthetic-from-timeout",
+          "evaluation": {
+            "verdict": "INCONCLUSIVE",
+            "reason": "EXECUTION_BLOCKED",
+            "fixtureId": "SYN-PAIR-001",
+            "fixtureVersion": "v1",
+            "fixtureDigest": "sha256:11604a4b04793c8a2a46bb038be55fc0e3290231265977f11bc7a961d95c4b65",
+            "oracleSourceRef": "synthetic-fixture:SYN-PAIR-001/v1",
+            "oracleApprovalRef": "SCRUM-40/comment/10039",
+            "expectedText": "OK",
+            "observedText": null,
+            "execution": {
+              "ok": false,
+              "status": "BLOCKED",
+              "code": "REQUEST_TIMEOUT",
+              "elapsedMs": 0
+            },
+            "replacementReady": false
+          },
+          "scriptedEvidence": {
+            "ok": false,
+            "status": "BLOCKED",
+            "code": "REQUEST_TIMEOUT",
+            "elapsedMs": 0
+          },
+          "status": "RECORDED",
+          "provenance": {
+            "schemaVersion": "1.0",
+            "kind": "EVALUATION_EVIDENCE",
+            "role": "FROM",
+            "origin": "SYNTHETIC_TEST",
+            "capturedAt": "2026-11-24T12:00:00.000Z",
+            "codeCommit": "5674d4fbe6af050addf1b2757388e23bca835b69",
+            "runtime": {
+              "adapter": "lmstudio-smoke-v1",
+              "endpoint": "http://127.0.0.1:1234/",
+              "modelId": "SCRIPTED_NO_MODEL",
+              "temperature": 0,
+              "timeoutMs": 60000,
+              "maxOutputTokens": 256
+            },
+            "evaluation": {
+              "verdict": "INCONCLUSIVE",
+              "reason": "EXECUTION_BLOCKED",
+              "fixtureId": "SYN-PAIR-001",
+              "fixtureVersion": "v1",
+              "fixtureDigest": "sha256:11604a4b04793c8a2a46bb038be55fc0e3290231265977f11bc7a961d95c4b65",
+              "oracleSourceRef": "synthetic-fixture:SYN-PAIR-001/v1",
+              "oracleApprovalRef": "SCRUM-40/comment/10039",
+              "expectedText": "OK",
+              "observedText": null,
+              "execution": {
+                "ok": false,
+                "status": "BLOCKED",
+                "code": "REQUEST_TIMEOUT",
+                "elapsedMs": 0
+              },
+              "replacementReady": false
+            },
+            "recordDigest": "sha256:94e0dfa0bf6046894edba82c3276682c3aa4a6c8fecf9b759d5814f7cad8e4d9",
+            "replacementReady": false
+          },
+          "findings": []
+        },
+        "to": {
+          "role": "TO",
+          "runId": "synthetic-to-timeout",
+          "evaluation": {
+            "verdict": "PASS",
+            "reason": "EXACT_MATCH",
+            "fixtureId": "SYN-PAIR-001",
+            "fixtureVersion": "v1",
+            "fixtureDigest": "sha256:11604a4b04793c8a2a46bb038be55fc0e3290231265977f11bc7a961d95c4b65",
+            "oracleSourceRef": "synthetic-fixture:SYN-PAIR-001/v1",
+            "oracleApprovalRef": "SCRUM-40/comment/10039",
+            "expectedText": "OK",
+            "observedText": "OK",
+            "execution": {
+              "ok": true,
+              "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+              "modelRequested": "SCRIPTED_NO_MODEL",
+              "modelReturned": "SCRIPTED_NO_MODEL",
+              "text": "OK",
+              "finishReason": "stop",
+              "elapsedMs": 0,
+              "usage": {}
+            },
+            "replacementReady": false
+          },
+          "scriptedEvidence": {
+            "ok": true,
+            "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+            "modelRequested": "SCRIPTED_NO_MODEL",
+            "modelReturned": "SCRIPTED_NO_MODEL",
+            "text": "OK",
+            "finishReason": "stop",
+            "elapsedMs": 0,
+            "usage": {}
+          },
+          "status": "RECORDED",
+          "provenance": {
+            "schemaVersion": "1.0",
+            "kind": "EVALUATION_EVIDENCE",
+            "role": "TO",
+            "origin": "SYNTHETIC_TEST",
+            "capturedAt": "2026-11-24T12:00:00.000Z",
+            "codeCommit": "5674d4fbe6af050addf1b2757388e23bca835b69",
+            "runtime": {
+              "adapter": "lmstudio-smoke-v1",
+              "endpoint": "http://127.0.0.1:1234/",
+              "modelId": "SCRIPTED_NO_MODEL",
+              "temperature": 0,
+              "timeoutMs": 60000,
+              "maxOutputTokens": 256
+            },
+            "evaluation": {
+              "verdict": "PASS",
+              "reason": "EXACT_MATCH",
+              "fixtureId": "SYN-PAIR-001",
+              "fixtureVersion": "v1",
+              "fixtureDigest": "sha256:11604a4b04793c8a2a46bb038be55fc0e3290231265977f11bc7a961d95c4b65",
+              "oracleSourceRef": "synthetic-fixture:SYN-PAIR-001/v1",
+              "oracleApprovalRef": "SCRUM-40/comment/10039",
+              "expectedText": "OK",
+              "observedText": "OK",
+              "execution": {
+                "ok": true,
+                "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+                "modelRequested": "SCRIPTED_NO_MODEL",
+                "modelReturned": "SCRIPTED_NO_MODEL",
+                "text": "OK",
+                "finishReason": "stop",
+                "elapsedMs": 0,
+                "usage": {}
+              },
+              "replacementReady": false
+            },
+            "recordDigest": "sha256:95367fdca6f0b3c580b73103e51613e1f4e6dc816175c5feea55dfedf45bd1b3",
+            "replacementReady": false
+          },
+          "findings": []
+        },
+        "interRoleGate": "CONTINUE",
+        "findings": [],
+        "trace": [
+          "RECEIVED",
+          "ADMITTED",
+          "FROM_RECORDED",
+          "TO_RECORDED"
+        ],
+        "replacementReady": false,
+        "pairDigest": "sha256:1b16992b11448e73c092a66db162fb68253d6facf2aea80cb33b770e4d36baad"
+      },
+      "checks": {
+        "pairChecksumValid": true,
+        "pinnedReadbackValid": true
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "kind": "SYNTHETIC_PAIR_DEMONSTRATION",
+      "origin": "SYNTHETIC_TEST",
+      "executionMode": "SCRIPTED_NO_MODEL",
+      "liveModelExecuted": false,
+      "scientificallyValidated": false,
+      "replacementReady": false,
+      "notice": "SYNTHETIC ONLY: scripted outcomes; no model execution, measured performance, authenticated authority or replacement decision.",
+      "metadataTrust": "CALLER_DECLARED_UNAUTHENTICATED",
+      "timeMeaning": "FIXED_SYNTHETIC_AS_OF",
+      "metricMeaning": "SCRIPTED_NOT_MEASURED",
+      "scenario": "integrity-stop",
+      "request": {
+        "schemaVersion": "1.0",
+        "pairId": "synthetic-demo-integrity-stop",
+        "codeCommit": "5674d4fbe6af050addf1b2757388e23bca835b69",
+        "fixture": {
+          "schemaVersion": "1.0",
+          "fixtureId": "SYN-PAIR-001",
+          "fixtureVersion": "v1",
+          "taskType": "exact-text",
+          "prompt": "Reply with exactly OK",
+          "expectedText": "OK",
+          "oracle": {
+            "sourceRef": "synthetic-fixture:SYN-PAIR-001/v1",
+            "approvedBy": "founder",
+            "approvalRef": "SCRUM-40/comment/10039"
+          }
+        },
+        "fixtureDigest": "sha256:11604a4b04793c8a2a46bb038be55fc0e3290231265977f11bc7a961d95c4b65",
+        "policy": "strict-exact-v1",
+        "asOf": "2026-11-24T12:00:00.000Z",
+        "from": {
+          "role": "FROM",
+          "runId": "synthetic-from-integrity-stop",
+          "modelId": "SCRIPTED_NO_MODEL",
+          "endpoint": "http://127.0.0.1:1234/",
+          "temperature": 0,
+          "timeoutMs": 60000,
+          "maxOutputTokens": 256
+        },
+        "to": {
+          "role": "TO",
+          "runId": "synthetic-to-integrity-stop",
+          "modelId": "SCRIPTED_NO_MODEL",
+          "endpoint": "http://127.0.0.1:1234/",
+          "temperature": 0,
+          "timeoutMs": 60000,
+          "maxOutputTokens": 256
+        }
+      },
+      "syntheticPlan": {
+        "schemaVersion": "1.0",
+        "origin": "SYNTHETIC_TEST",
+        "requestDigest": "sha256:7aa8b5db44e20428c6cfbed9b71370861ee7fd8ba9da56caa67ea726be71308b",
+        "fixtureApprovalRef": "SCRUM-40/comment/10039",
+        "oracleApprovalRef": "SCRUM-40/comment/10039",
+        "reviewer": "SYNTHETIC_PLAN_PLACEHOLDER_NOT_AUTHORITY",
+        "validFrom": "2026-11-24T00:00:00.000Z",
+        "expiresAt": "2026-11-25T00:00:00.000Z",
+        "from": {
+          "role": "FROM",
+          "permission": "RUN_SYNTHETIC",
+          "requestDigest": "sha256:7aa8b5db44e20428c6cfbed9b71370861ee7fd8ba9da56caa67ea726be71308b"
+        },
+        "to": {
+          "role": "TO",
+          "permission": "RUN_SYNTHETIC",
+          "requestDigest": "sha256:7aa8b5db44e20428c6cfbed9b71370861ee7fd8ba9da56caa67ea726be71308b"
+        }
+      },
+      "scriptedInputs": {
+        "from": {
+          "runId": "synthetic-from-integrity-stop",
+          "evidence": {
+            "ok": true,
+            "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+            "modelRequested": "SCRIPTED_NO_MODEL",
+            "modelReturned": "SCRIPTED_NO_MODEL",
+            "finishReason": "stop",
+            "text": "OK",
+            "elapsedMs": 0,
+            "usage": {}
+          }
+        },
+        "to": {
+          "runId": "synthetic-to-integrity-stop",
+          "evidence": {
+            "ok": true,
+            "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+            "modelRequested": "SCRIPTED_NO_MODEL",
+            "modelReturned": "SCRIPTED_NO_MODEL",
+            "finishReason": "stop",
+            "text": "OK",
+            "elapsedMs": 0,
+            "usage": {}
+          }
+        },
+        "interRoleGate": "INTEGRITY_STOP"
+      },
+      "evidence": {
+        "schemaVersion": "1.0",
+        "kind": "SYNTHETIC_PAIRED_EVIDENCE",
+        "pairId": "synthetic-demo-integrity-stop",
+        "status": "INCOMPLETE",
+        "requestDigest": "sha256:7aa8b5db44e20428c6cfbed9b71370861ee7fd8ba9da56caa67ea726be71308b",
+        "asOf": "2026-11-24T12:00:00.000Z",
+        "origin": "SYNTHETIC_TEST",
+        "from": {
+          "role": "FROM",
+          "runId": "synthetic-from-integrity-stop",
+          "evaluation": {
+            "verdict": "PASS",
+            "reason": "EXACT_MATCH",
+            "fixtureId": "SYN-PAIR-001",
+            "fixtureVersion": "v1",
+            "fixtureDigest": "sha256:11604a4b04793c8a2a46bb038be55fc0e3290231265977f11bc7a961d95c4b65",
+            "oracleSourceRef": "synthetic-fixture:SYN-PAIR-001/v1",
+            "oracleApprovalRef": "SCRUM-40/comment/10039",
+            "expectedText": "OK",
+            "observedText": "OK",
+            "execution": {
+              "ok": true,
+              "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+              "modelRequested": "SCRIPTED_NO_MODEL",
+              "modelReturned": "SCRIPTED_NO_MODEL",
+              "text": "OK",
+              "finishReason": "stop",
+              "elapsedMs": 0,
+              "usage": {}
+            },
+            "replacementReady": false
+          },
+          "scriptedEvidence": {
+            "ok": true,
+            "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+            "modelRequested": "SCRIPTED_NO_MODEL",
+            "modelReturned": "SCRIPTED_NO_MODEL",
+            "text": "OK",
+            "finishReason": "stop",
+            "elapsedMs": 0,
+            "usage": {}
+          },
+          "status": "RECORDED",
+          "provenance": {
+            "schemaVersion": "1.0",
+            "kind": "EVALUATION_EVIDENCE",
+            "role": "FROM",
+            "origin": "SYNTHETIC_TEST",
+            "capturedAt": "2026-11-24T12:00:00.000Z",
+            "codeCommit": "5674d4fbe6af050addf1b2757388e23bca835b69",
+            "runtime": {
+              "adapter": "lmstudio-smoke-v1",
+              "endpoint": "http://127.0.0.1:1234/",
+              "modelId": "SCRIPTED_NO_MODEL",
+              "temperature": 0,
+              "timeoutMs": 60000,
+              "maxOutputTokens": 256
+            },
+            "evaluation": {
+              "verdict": "PASS",
+              "reason": "EXACT_MATCH",
+              "fixtureId": "SYN-PAIR-001",
+              "fixtureVersion": "v1",
+              "fixtureDigest": "sha256:11604a4b04793c8a2a46bb038be55fc0e3290231265977f11bc7a961d95c4b65",
+              "oracleSourceRef": "synthetic-fixture:SYN-PAIR-001/v1",
+              "oracleApprovalRef": "SCRUM-40/comment/10039",
+              "expectedText": "OK",
+              "observedText": "OK",
+              "execution": {
+                "ok": true,
+                "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+                "modelRequested": "SCRIPTED_NO_MODEL",
+                "modelReturned": "SCRIPTED_NO_MODEL",
+                "text": "OK",
+                "finishReason": "stop",
+                "elapsedMs": 0,
+                "usage": {}
+              },
+              "replacementReady": false
+            },
+            "recordDigest": "sha256:c96df88aac49e62e8db21d15b73601e0333137dd655d8003636c739f67129491",
+            "replacementReady": false
+          },
+          "findings": []
+        },
+        "to": {
+          "role": "TO",
+          "status": "NOT_RUN",
+          "runId": null,
+          "evaluation": null,
+          "provenance": null,
+          "scriptedEvidence": null,
+          "findings": []
+        },
+        "interRoleGate": "INTEGRITY_STOP",
+        "findings": [
+          {
+            "code": "INTEGRITY_STOP",
+            "path": "$.scriptedEvidence.interRoleGate",
+            "message": "inter-role gate stopped TO consumption"
+          }
+        ],
+        "trace": [
+          "RECEIVED",
+          "ADMITTED",
+          "FROM_RECORDED",
+          "STOPPED"
+        ],
+        "replacementReady": false,
+        "pairDigest": "sha256:69426fdf46e32b1a217e036b1876a5b9e4187c9d1699b031e517a7c24625c76c"
+      },
+      "checks": {
+        "pairChecksumValid": true,
+        "pinnedReadbackValid": true
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "kind": "SYNTHETIC_PAIR_DEMONSTRATION",
+      "origin": "SYNTHETIC_TEST",
+      "executionMode": "SCRIPTED_NO_MODEL",
+      "liveModelExecuted": false,
+      "scientificallyValidated": false,
+      "replacementReady": false,
+      "notice": "SYNTHETIC ONLY: scripted outcomes; no model execution, measured performance, authenticated authority or replacement decision.",
+      "metadataTrust": "CALLER_DECLARED_UNAUTHENTICATED",
+      "timeMeaning": "FIXED_SYNTHETIC_AS_OF",
+      "metricMeaning": "SCRIPTED_NOT_MEASURED",
+      "scenario": "authority-stop",
+      "request": {
+        "schemaVersion": "1.0",
+        "pairId": "synthetic-demo-authority-stop",
+        "codeCommit": "5674d4fbe6af050addf1b2757388e23bca835b69",
+        "fixture": {
+          "schemaVersion": "1.0",
+          "fixtureId": "SYN-PAIR-001",
+          "fixtureVersion": "v1",
+          "taskType": "exact-text",
+          "prompt": "Reply with exactly OK",
+          "expectedText": "OK",
+          "oracle": {
+            "sourceRef": "synthetic-fixture:SYN-PAIR-001/v1",
+            "approvedBy": "founder",
+            "approvalRef": "SCRUM-40/comment/10039"
+          }
+        },
+        "fixtureDigest": "sha256:11604a4b04793c8a2a46bb038be55fc0e3290231265977f11bc7a961d95c4b65",
+        "policy": "strict-exact-v1",
+        "asOf": "2026-11-24T12:00:00.000Z",
+        "from": {
+          "role": "FROM",
+          "runId": "synthetic-from-authority-stop",
+          "modelId": "SCRIPTED_NO_MODEL",
+          "endpoint": "http://127.0.0.1:1234/",
+          "temperature": 0,
+          "timeoutMs": 60000,
+          "maxOutputTokens": 256
+        },
+        "to": {
+          "role": "TO",
+          "runId": "synthetic-to-authority-stop",
+          "modelId": "SCRIPTED_NO_MODEL",
+          "endpoint": "http://127.0.0.1:1234/",
+          "temperature": 0,
+          "timeoutMs": 60000,
+          "maxOutputTokens": 256
+        }
+      },
+      "syntheticPlan": {
+        "schemaVersion": "1.0",
+        "origin": "SYNTHETIC_TEST",
+        "requestDigest": "sha256:9f624a784c04766e86051aa32a8526840b234c0d940aa69ee99c97d5c49931ad",
+        "fixtureApprovalRef": "SCRUM-40/comment/10039",
+        "oracleApprovalRef": "SCRUM-40/comment/10039",
+        "reviewer": "SYNTHETIC_PLAN_PLACEHOLDER_NOT_AUTHORITY",
+        "validFrom": "2026-11-24T00:00:00.000Z",
+        "expiresAt": "2026-11-25T00:00:00.000Z",
+        "from": {
+          "role": "FROM",
+          "permission": "RUN_SYNTHETIC",
+          "requestDigest": "sha256:9f624a784c04766e86051aa32a8526840b234c0d940aa69ee99c97d5c49931ad"
+        },
+        "to": {
+          "role": "TO",
+          "permission": "RUN_SYNTHETIC",
+          "requestDigest": "sha256:9f624a784c04766e86051aa32a8526840b234c0d940aa69ee99c97d5c49931ad"
+        }
+      },
+      "scriptedInputs": {
+        "from": {
+          "runId": "synthetic-from-authority-stop",
+          "evidence": {
+            "ok": true,
+            "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+            "modelRequested": "SCRIPTED_NO_MODEL",
+            "modelReturned": "SCRIPTED_NO_MODEL",
+            "finishReason": "stop",
+            "text": "OK",
+            "elapsedMs": 0,
+            "usage": {}
+          }
+        },
+        "to": {
+          "runId": "synthetic-to-authority-stop",
+          "evidence": {
+            "ok": true,
+            "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+            "modelRequested": "SCRIPTED_NO_MODEL",
+            "modelReturned": "SCRIPTED_NO_MODEL",
+            "finishReason": "stop",
+            "text": "OK",
+            "elapsedMs": 0,
+            "usage": {}
+          }
+        },
+        "interRoleGate": "AUTHORITY_STOP"
+      },
+      "evidence": {
+        "schemaVersion": "1.0",
+        "kind": "SYNTHETIC_PAIRED_EVIDENCE",
+        "pairId": "synthetic-demo-authority-stop",
+        "status": "INCOMPLETE",
+        "requestDigest": "sha256:9f624a784c04766e86051aa32a8526840b234c0d940aa69ee99c97d5c49931ad",
+        "asOf": "2026-11-24T12:00:00.000Z",
+        "origin": "SYNTHETIC_TEST",
+        "from": {
+          "role": "FROM",
+          "runId": "synthetic-from-authority-stop",
+          "evaluation": {
+            "verdict": "PASS",
+            "reason": "EXACT_MATCH",
+            "fixtureId": "SYN-PAIR-001",
+            "fixtureVersion": "v1",
+            "fixtureDigest": "sha256:11604a4b04793c8a2a46bb038be55fc0e3290231265977f11bc7a961d95c4b65",
+            "oracleSourceRef": "synthetic-fixture:SYN-PAIR-001/v1",
+            "oracleApprovalRef": "SCRUM-40/comment/10039",
+            "expectedText": "OK",
+            "observedText": "OK",
+            "execution": {
+              "ok": true,
+              "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+              "modelRequested": "SCRIPTED_NO_MODEL",
+              "modelReturned": "SCRIPTED_NO_MODEL",
+              "text": "OK",
+              "finishReason": "stop",
+              "elapsedMs": 0,
+              "usage": {}
+            },
+            "replacementReady": false
+          },
+          "scriptedEvidence": {
+            "ok": true,
+            "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+            "modelRequested": "SCRIPTED_NO_MODEL",
+            "modelReturned": "SCRIPTED_NO_MODEL",
+            "text": "OK",
+            "finishReason": "stop",
+            "elapsedMs": 0,
+            "usage": {}
+          },
+          "status": "RECORDED",
+          "provenance": {
+            "schemaVersion": "1.0",
+            "kind": "EVALUATION_EVIDENCE",
+            "role": "FROM",
+            "origin": "SYNTHETIC_TEST",
+            "capturedAt": "2026-11-24T12:00:00.000Z",
+            "codeCommit": "5674d4fbe6af050addf1b2757388e23bca835b69",
+            "runtime": {
+              "adapter": "lmstudio-smoke-v1",
+              "endpoint": "http://127.0.0.1:1234/",
+              "modelId": "SCRIPTED_NO_MODEL",
+              "temperature": 0,
+              "timeoutMs": 60000,
+              "maxOutputTokens": 256
+            },
+            "evaluation": {
+              "verdict": "PASS",
+              "reason": "EXACT_MATCH",
+              "fixtureId": "SYN-PAIR-001",
+              "fixtureVersion": "v1",
+              "fixtureDigest": "sha256:11604a4b04793c8a2a46bb038be55fc0e3290231265977f11bc7a961d95c4b65",
+              "oracleSourceRef": "synthetic-fixture:SYN-PAIR-001/v1",
+              "oracleApprovalRef": "SCRUM-40/comment/10039",
+              "expectedText": "OK",
+              "observedText": "OK",
+              "execution": {
+                "ok": true,
+                "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+                "modelRequested": "SCRIPTED_NO_MODEL",
+                "modelReturned": "SCRIPTED_NO_MODEL",
+                "text": "OK",
+                "finishReason": "stop",
+                "elapsedMs": 0,
+                "usage": {}
+              },
+              "replacementReady": false
+            },
+            "recordDigest": "sha256:c96df88aac49e62e8db21d15b73601e0333137dd655d8003636c739f67129491",
+            "replacementReady": false
+          },
+          "findings": []
+        },
+        "to": {
+          "role": "TO",
+          "status": "NOT_RUN",
+          "runId": null,
+          "evaluation": null,
+          "provenance": null,
+          "scriptedEvidence": null,
+          "findings": []
+        },
+        "interRoleGate": "AUTHORITY_STOP",
+        "findings": [
+          {
+            "code": "AUTHORITY_STOP",
+            "path": "$.scriptedEvidence.interRoleGate",
+            "message": "inter-role gate stopped TO consumption"
+          }
+        ],
+        "trace": [
+          "RECEIVED",
+          "ADMITTED",
+          "FROM_RECORDED",
+          "STOPPED"
+        ],
+        "replacementReady": false,
+        "pairDigest": "sha256:66bbbdbcd91ec98224d6a58d7bb9d2b7deb7becf376029ce7b930aa485f33649"
+      },
+      "checks": {
+        "pairChecksumValid": true,
+        "pinnedReadbackValid": true
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "kind": "SYNTHETIC_PAIR_DEMONSTRATION",
+      "origin": "SYNTHETIC_TEST",
+      "executionMode": "SCRIPTED_NO_MODEL",
+      "liveModelExecuted": false,
+      "scientificallyValidated": false,
+      "replacementReady": false,
+      "notice": "SYNTHETIC ONLY: scripted outcomes; no model execution, measured performance, authenticated authority or replacement decision.",
+      "metadataTrust": "CALLER_DECLARED_UNAUTHENTICATED",
+      "timeMeaning": "FIXED_SYNTHETIC_AS_OF",
+      "metricMeaning": "SCRIPTED_NOT_MEASURED",
+      "scenario": "expired-plan",
+      "request": {
+        "schemaVersion": "1.0",
+        "pairId": "synthetic-demo-expired-plan",
+        "codeCommit": "5674d4fbe6af050addf1b2757388e23bca835b69",
+        "fixture": {
+          "schemaVersion": "1.0",
+          "fixtureId": "SYN-PAIR-001",
+          "fixtureVersion": "v1",
+          "taskType": "exact-text",
+          "prompt": "Reply with exactly OK",
+          "expectedText": "OK",
+          "oracle": {
+            "sourceRef": "synthetic-fixture:SYN-PAIR-001/v1",
+            "approvedBy": "founder",
+            "approvalRef": "SCRUM-40/comment/10039"
+          }
+        },
+        "fixtureDigest": "sha256:11604a4b04793c8a2a46bb038be55fc0e3290231265977f11bc7a961d95c4b65",
+        "policy": "strict-exact-v1",
+        "asOf": "2026-11-24T12:00:00.000Z",
+        "from": {
+          "role": "FROM",
+          "runId": "synthetic-from-expired-plan",
+          "modelId": "SCRIPTED_NO_MODEL",
+          "endpoint": "http://127.0.0.1:1234/",
+          "temperature": 0,
+          "timeoutMs": 60000,
+          "maxOutputTokens": 256
+        },
+        "to": {
+          "role": "TO",
+          "runId": "synthetic-to-expired-plan",
+          "modelId": "SCRIPTED_NO_MODEL",
+          "endpoint": "http://127.0.0.1:1234/",
+          "temperature": 0,
+          "timeoutMs": 60000,
+          "maxOutputTokens": 256
+        }
+      },
+      "syntheticPlan": {
+        "schemaVersion": "1.0",
+        "origin": "SYNTHETIC_TEST",
+        "requestDigest": "sha256:2dc85cb28cfb6a9eed94795cec53a7ccb11c902aff9c3c0780afa0b776957330",
+        "fixtureApprovalRef": "SCRUM-40/comment/10039",
+        "oracleApprovalRef": "SCRUM-40/comment/10039",
+        "reviewer": "SYNTHETIC_PLAN_PLACEHOLDER_NOT_AUTHORITY",
+        "validFrom": "2026-11-24T00:00:00.000Z",
+        "expiresAt": "2026-11-24T12:00:00.000Z",
+        "from": {
+          "role": "FROM",
+          "permission": "RUN_SYNTHETIC",
+          "requestDigest": "sha256:2dc85cb28cfb6a9eed94795cec53a7ccb11c902aff9c3c0780afa0b776957330"
+        },
+        "to": {
+          "role": "TO",
+          "permission": "RUN_SYNTHETIC",
+          "requestDigest": "sha256:2dc85cb28cfb6a9eed94795cec53a7ccb11c902aff9c3c0780afa0b776957330"
+        }
+      },
+      "scriptedInputs": {
+        "from": {
+          "runId": "synthetic-from-expired-plan",
+          "evidence": {
+            "ok": true,
+            "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+            "modelRequested": "SCRIPTED_NO_MODEL",
+            "modelReturned": "SCRIPTED_NO_MODEL",
+            "finishReason": "stop",
+            "text": "OK",
+            "elapsedMs": 0,
+            "usage": {}
+          }
+        },
+        "to": {
+          "runId": "synthetic-to-expired-plan",
+          "evidence": {
+            "ok": true,
+            "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+            "modelRequested": "SCRIPTED_NO_MODEL",
+            "modelReturned": "SCRIPTED_NO_MODEL",
+            "finishReason": "stop",
+            "text": "OK",
+            "elapsedMs": 0,
+            "usage": {}
+          }
+        },
+        "interRoleGate": "CONTINUE"
+      },
+      "evidence": {
+        "schemaVersion": "1.0",
+        "kind": "SYNTHETIC_PAIRED_EVIDENCE",
+        "pairId": null,
+        "status": "REJECTED",
+        "requestDigest": null,
+        "asOf": null,
+        "origin": "SYNTHETIC_TEST",
+        "from": {
+          "role": "FROM",
+          "status": "NOT_RUN",
+          "runId": null,
+          "evaluation": null,
+          "provenance": null,
+          "scriptedEvidence": null,
+          "findings": []
+        },
+        "to": {
+          "role": "TO",
+          "status": "NOT_RUN",
+          "runId": null,
+          "evaluation": null,
+          "provenance": null,
+          "scriptedEvidence": null,
+          "findings": []
+        },
+        "interRoleGate": null,
+        "findings": [
+          {
+            "code": "PLAN_EXPIRED_OR_NOT_YET_VALID",
+            "path": "$.approvedSyntheticPlan",
+            "message": "approval window does not contain asOf"
+          }
+        ],
+        "trace": [
+          "RECEIVED"
+        ],
+        "replacementReady": false,
+        "pairDigest": "sha256:608ea4991e20d85118e90980c13062ca727bd68dcf47c96c23f0c87410fcf15b"
+      },
+      "checks": {
+        "pairChecksumValid": true,
+        "pinnedReadbackValid": false
+      }
+    },
+    {
+      "schemaVersion": "1.0",
+      "kind": "SYNTHETIC_PAIR_DEMONSTRATION",
+      "origin": "SYNTHETIC_TEST",
+      "executionMode": "SCRIPTED_NO_MODEL",
+      "liveModelExecuted": false,
+      "scientificallyValidated": false,
+      "replacementReady": false,
+      "notice": "SYNTHETIC ONLY: scripted outcomes; no model execution, measured performance, authenticated authority or replacement decision.",
+      "metadataTrust": "CALLER_DECLARED_UNAUTHENTICATED",
+      "timeMeaning": "FIXED_SYNTHETIC_AS_OF",
+      "metricMeaning": "SCRIPTED_NOT_MEASURED",
+      "scenario": "model-mismatch",
+      "request": {
+        "schemaVersion": "1.0",
+        "pairId": "synthetic-demo-model-mismatch",
+        "codeCommit": "5674d4fbe6af050addf1b2757388e23bca835b69",
+        "fixture": {
+          "schemaVersion": "1.0",
+          "fixtureId": "SYN-PAIR-001",
+          "fixtureVersion": "v1",
+          "taskType": "exact-text",
+          "prompt": "Reply with exactly OK",
+          "expectedText": "OK",
+          "oracle": {
+            "sourceRef": "synthetic-fixture:SYN-PAIR-001/v1",
+            "approvedBy": "founder",
+            "approvalRef": "SCRUM-40/comment/10039"
+          }
+        },
+        "fixtureDigest": "sha256:11604a4b04793c8a2a46bb038be55fc0e3290231265977f11bc7a961d95c4b65",
+        "policy": "strict-exact-v1",
+        "asOf": "2026-11-24T12:00:00.000Z",
+        "from": {
+          "role": "FROM",
+          "runId": "synthetic-from-model-mismatch",
+          "modelId": "SCRIPTED_NO_MODEL",
+          "endpoint": "http://127.0.0.1:1234/",
+          "temperature": 0,
+          "timeoutMs": 60000,
+          "maxOutputTokens": 256
+        },
+        "to": {
+          "role": "TO",
+          "runId": "synthetic-to-model-mismatch",
+          "modelId": "SCRIPTED_NO_MODEL",
+          "endpoint": "http://127.0.0.1:1234/",
+          "temperature": 0,
+          "timeoutMs": 60000,
+          "maxOutputTokens": 256
+        }
+      },
+      "syntheticPlan": {
+        "schemaVersion": "1.0",
+        "origin": "SYNTHETIC_TEST",
+        "requestDigest": "sha256:52df1cf61dda56f0509ff7c9c28277c8f9a7688715c0e91d3c4f7056f726de40",
+        "fixtureApprovalRef": "SCRUM-40/comment/10039",
+        "oracleApprovalRef": "SCRUM-40/comment/10039",
+        "reviewer": "SYNTHETIC_PLAN_PLACEHOLDER_NOT_AUTHORITY",
+        "validFrom": "2026-11-24T00:00:00.000Z",
+        "expiresAt": "2026-11-25T00:00:00.000Z",
+        "from": {
+          "role": "FROM",
+          "permission": "RUN_SYNTHETIC",
+          "requestDigest": "sha256:52df1cf61dda56f0509ff7c9c28277c8f9a7688715c0e91d3c4f7056f726de40"
+        },
+        "to": {
+          "role": "TO",
+          "permission": "RUN_SYNTHETIC",
+          "requestDigest": "sha256:52df1cf61dda56f0509ff7c9c28277c8f9a7688715c0e91d3c4f7056f726de40"
+        }
+      },
+      "scriptedInputs": {
+        "from": {
+          "runId": "synthetic-from-model-mismatch",
+          "evidence": {
+            "ok": true,
+            "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+            "modelRequested": "SCRIPTED_NO_MODEL",
+            "modelReturned": "SCRIPTED_NO_MODEL",
+            "finishReason": "stop",
+            "text": "OK",
+            "elapsedMs": 0,
+            "usage": {}
+          }
+        },
+        "to": {
+          "runId": "synthetic-to-model-mismatch",
+          "evidence": {
+            "ok": true,
+            "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+            "modelRequested": "SCRIPTED_NO_MODEL",
+            "modelReturned": "SCRIPTED_DIFFERENT_MODEL",
+            "finishReason": "stop",
+            "text": "OK",
+            "elapsedMs": 0,
+            "usage": {}
+          }
+        },
+        "interRoleGate": "CONTINUE"
+      },
+      "evidence": {
+        "schemaVersion": "1.0",
+        "kind": "SYNTHETIC_PAIRED_EVIDENCE",
+        "pairId": "synthetic-demo-model-mismatch",
+        "status": "INCOMPLETE",
+        "requestDigest": "sha256:52df1cf61dda56f0509ff7c9c28277c8f9a7688715c0e91d3c4f7056f726de40",
+        "asOf": "2026-11-24T12:00:00.000Z",
+        "origin": "SYNTHETIC_TEST",
+        "from": {
+          "role": "FROM",
+          "runId": "synthetic-from-model-mismatch",
+          "evaluation": {
+            "verdict": "PASS",
+            "reason": "EXACT_MATCH",
+            "fixtureId": "SYN-PAIR-001",
+            "fixtureVersion": "v1",
+            "fixtureDigest": "sha256:11604a4b04793c8a2a46bb038be55fc0e3290231265977f11bc7a961d95c4b65",
+            "oracleSourceRef": "synthetic-fixture:SYN-PAIR-001/v1",
+            "oracleApprovalRef": "SCRUM-40/comment/10039",
+            "expectedText": "OK",
+            "observedText": "OK",
+            "execution": {
+              "ok": true,
+              "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+              "modelRequested": "SCRIPTED_NO_MODEL",
+              "modelReturned": "SCRIPTED_NO_MODEL",
+              "text": "OK",
+              "finishReason": "stop",
+              "elapsedMs": 0,
+              "usage": {}
+            },
+            "replacementReady": false
+          },
+          "scriptedEvidence": {
+            "ok": true,
+            "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+            "modelRequested": "SCRIPTED_NO_MODEL",
+            "modelReturned": "SCRIPTED_NO_MODEL",
+            "text": "OK",
+            "finishReason": "stop",
+            "elapsedMs": 0,
+            "usage": {}
+          },
+          "status": "RECORDED",
+          "provenance": {
+            "schemaVersion": "1.0",
+            "kind": "EVALUATION_EVIDENCE",
+            "role": "FROM",
+            "origin": "SYNTHETIC_TEST",
+            "capturedAt": "2026-11-24T12:00:00.000Z",
+            "codeCommit": "5674d4fbe6af050addf1b2757388e23bca835b69",
+            "runtime": {
+              "adapter": "lmstudio-smoke-v1",
+              "endpoint": "http://127.0.0.1:1234/",
+              "modelId": "SCRIPTED_NO_MODEL",
+              "temperature": 0,
+              "timeoutMs": 60000,
+              "maxOutputTokens": 256
+            },
+            "evaluation": {
+              "verdict": "PASS",
+              "reason": "EXACT_MATCH",
+              "fixtureId": "SYN-PAIR-001",
+              "fixtureVersion": "v1",
+              "fixtureDigest": "sha256:11604a4b04793c8a2a46bb038be55fc0e3290231265977f11bc7a961d95c4b65",
+              "oracleSourceRef": "synthetic-fixture:SYN-PAIR-001/v1",
+              "oracleApprovalRef": "SCRUM-40/comment/10039",
+              "expectedText": "OK",
+              "observedText": "OK",
+              "execution": {
+                "ok": true,
+                "status": "SMOKE_COMPLETED_NOT_EVALUATED",
+                "modelRequested": "SCRIPTED_NO_MODEL",
+                "modelReturned": "SCRIPTED_NO_MODEL",
+                "text": "OK",
+                "finishReason": "stop",
+                "elapsedMs": 0,
+                "usage": {}
+              },
+              "replacementReady": false
+            },
+            "recordDigest": "sha256:c96df88aac49e62e8db21d15b73601e0333137dd655d8003636c739f67129491",
+            "replacementReady": false
+          },
+          "findings": []
+        },
+        "to": {
+          "role": "TO",
+          "status": "REJECTED",
+          "runId": "synthetic-to-model-mismatch",
+          "evaluation": null,
+          "provenance": null,
+          "scriptedEvidence": null,
+          "findings": [
+            {
+              "code": "EVIDENCE_INVALID",
+              "path": "$.scriptedEvidence.to.evidence",
+              "message": "successful scripted evidence is invalid"
+            }
+          ]
+        },
+        "interRoleGate": "CONTINUE",
+        "findings": [
+          {
+            "code": "EVIDENCE_INVALID",
+            "path": "$.scriptedEvidence.to.evidence",
+            "message": "successful scripted evidence is invalid"
+          }
+        ],
+        "trace": [
+          "RECEIVED",
+          "ADMITTED",
+          "FROM_RECORDED",
+          "STOPPED"
+        ],
+        "replacementReady": false,
+        "pairDigest": "sha256:61b3dcdbda5c4a728c3d39b0deae9670ed6546ce1e341d473a0182b3cb9aac0e"
+      },
+      "checks": {
+        "pairChecksumValid": true,
+        "pinnedReadbackValid": true
+      }
+    }
+  ]
+}
