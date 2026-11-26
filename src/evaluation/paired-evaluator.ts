@@ -3,7 +3,8 @@ import { types } from 'node:util';
 import {
   scoreExactFixture,
   type ExactFixture,
-  type EvaluationRecord
+  type EvaluationRecord,
+  type EvaluationVerdict
 } from './exact-evaluator.js';
 import {
   createProvenanceRecord,
@@ -100,6 +101,16 @@ export type PairedEvidence = {
 };
 
 export type SyntheticPairResult = PairedEvidence;
+
+type DeterminateVerdict = Exclude<EvaluationVerdict, 'INCONCLUSIVE'>;
+
+export type SyntheticPairComparisonReadback = {
+  origin: 'SYNTHETIC_TEST';
+  replacementReady: false;
+} & (
+  | { ok: true; pairDigest: string; fromVerdict: DeterminateVerdict; toVerdict: DeterminateVerdict }
+  | { ok: false; reason: 'EVIDENCE_INVALID' | 'PAIR_INCOMPLETE' }
+);
 
 const sha256 = (value: string): string => `sha256:${createHash('sha256').update(value, 'utf8').digest('hex')}`;
 const bytes = (value: string): number => Buffer.byteLength(value, 'utf8');
@@ -388,52 +399,56 @@ export function runSyntheticPair(request: SyntheticPairRequest, approvedSyntheti
   }
 }
 
-/** Check the envelope and nested checksums. This alone cannot authenticate the fixture or plan. */
-export function verifyPairedEvidenceDigest(value: unknown): boolean {
+function readChecksummedPair(value: unknown): PairedEvidence | null {
   try {
     // Output repeats validated evidence in evaluation/provenance; its bound is deliberately
     // separate from the 600 KiB aggregate admission limit.
     const v = snapshot(value, { ...inputBudget(), bytes: 0, maxBytes: 4 * 1024 * 1024, maxNodes: 2048, maxDepth: 16 }) as PairedEvidence;
-    if (!v || v.schemaVersion !== '1.0' || v.kind !== 'SYNTHETIC_PAIRED_EVIDENCE' || v.origin !== 'SYNTHETIC_TEST' || v.replacementReady !== false || !['COMPLETE', 'INCOMPLETE', 'REJECTED'].includes(v.status)) return false;
-    if (allowed(v as unknown as Record<string, unknown>, ['schemaVersion', 'kind', 'pairId', 'status', 'requestDigest', 'pairDigest', 'asOf', 'origin', 'from', 'to', 'interRoleGate', 'findings', 'trace', 'replacementReady'], '$')) return false;
+    if (!v || v.schemaVersion !== '1.0' || v.kind !== 'SYNTHETIC_PAIRED_EVIDENCE' || v.origin !== 'SYNTHETIC_TEST' || v.replacementReady !== false || !['COMPLETE', 'INCOMPLETE', 'REJECTED'].includes(v.status)) return null;
+    if (allowed(v as unknown as Record<string, unknown>, ['schemaVersion', 'kind', 'pairId', 'status', 'requestDigest', 'pairDigest', 'asOf', 'origin', 'from', 'to', 'interRoleGate', 'findings', 'trace', 'replacementReady'], '$')) return null;
     for (const [role, expected] of [[v.from, 'FROM'], [v.to, 'TO']] as const) {
-      if (!role || role.role !== expected || !['NOT_RUN', 'REJECTED', 'RECORDED'].includes(role.status)) return false;
-      if (allowed(role as unknown as Record<string, unknown>, ['role', 'status', 'runId', 'evaluation', 'provenance', 'scriptedEvidence', 'findings'], '$')) return false;
-      if (role.status === 'NOT_RUN' && (role.runId !== null || role.evaluation !== null || role.provenance !== null || role.scriptedEvidence !== null)) return false;
-      if (role.status === 'RECORDED' && (!role.provenance || !role.evaluation || !role.scriptedEvidence)) return false;
-      if (role.provenance && (!verifyProvenanceDigest(role.provenance) || role.provenance.role !== expected || role.provenance.origin !== 'SYNTHETIC_TEST' || canonical(role.provenance.evaluation) !== canonical(role.evaluation))) return false;
+      if (!role || role.role !== expected || !['NOT_RUN', 'REJECTED', 'RECORDED'].includes(role.status)) return null;
+      if (allowed(role as unknown as Record<string, unknown>, ['role', 'status', 'runId', 'evaluation', 'provenance', 'scriptedEvidence', 'findings'], '$')) return null;
+      if (role.status === 'NOT_RUN' && (role.runId !== null || role.evaluation !== null || role.provenance !== null || role.scriptedEvidence !== null)) return null;
+      if (role.status === 'RECORDED' && (!role.provenance || !role.evaluation || !role.scriptedEvidence)) return null;
+      if (role.provenance && (!verifyProvenanceDigest(role.provenance) || role.provenance.role !== expected || role.provenance.origin !== 'SYNTHETIC_TEST' || canonical(role.provenance.evaluation) !== canonical(role.evaluation))) return null;
       if (role.evaluation) {
         const e = role.evaluation;
-        if (allowed(e as unknown as Record<string, unknown>, ['verdict', 'reason', 'fixtureId', 'fixtureVersion', 'fixtureDigest', 'oracleSourceRef', 'oracleApprovalRef', 'expectedText', 'observedText', 'execution', 'replacementReady'], '$')) return false;
-        if (e.replacementReady !== false || canonical(e.execution) !== canonical(role.scriptedEvidence)) return false;
+        if (allowed(e as unknown as Record<string, unknown>, ['verdict', 'reason', 'fixtureId', 'fixtureVersion', 'fixtureDigest', 'oracleSourceRef', 'oracleApprovalRef', 'expectedText', 'observedText', 'execution', 'replacementReady'], '$')) return null;
+        if (e.replacementReady !== false || canonical(e.execution) !== canonical(role.scriptedEvidence)) return null;
         const verdict = !e.execution?.ok ? 'INCONCLUSIVE' : e.execution.text === e.expectedText ? 'PASS' : 'FAIL';
-        if (e.verdict !== verdict) return false;
-        if (e.observedText !== (e.execution?.ok ? e.execution.text : null)) return false;
-        if (e.reason !== (verdict === 'INCONCLUSIVE' ? 'EXECUTION_BLOCKED' : verdict === 'PASS' ? 'EXACT_MATCH' : 'ANSWER_MISMATCH')) return false;
+        if (e.verdict !== verdict) return null;
+        if (e.observedText !== (e.execution?.ok ? e.execution.text : null)) return null;
+        if (e.reason !== (verdict === 'INCONCLUSIVE' ? 'EXECUTION_BLOCKED' : verdict === 'PASS' ? 'EXACT_MATCH' : 'ANSWER_MISMATCH')) return null;
       }
     }
     const { pairDigest, ...rest } = v;
-    return pairDigest === digestOf(pairDigestInput(rest));
-  } catch { return false; }
+    return pairDigest === digestOf(pairDigestInput(rest)) ? v : null;
+  } catch { return null; }
 }
 
-/** Read boundary for comparison: caller supplies the pinned request and synthetic plan.
- * Recompute scores from that fixture, never from a stored verdict or stored expected text. */
-export function verifySyntheticPairEvidence(value: unknown, request: SyntheticPairRequest, approvedSyntheticPlan: ApprovedSyntheticPlan): boolean {
+/** Check the envelope and nested checksums. This alone cannot authenticate the fixture or plan. */
+export function verifyPairedEvidenceDigest(value: unknown): boolean {
+  return readChecksummedPair(value) !== null;
+}
+
+function readVerifiedSyntheticPair(
+  value: unknown, request: SyntheticPairRequest, approvedSyntheticPlan: ApprovedSyntheticPlan
+): PairedEvidence | null {
   try {
-    if (!verifyPairedEvidenceDigest(value)) return false;
-    const v = snapshot(value, { ...inputBudget(), bytes: 0, maxBytes: 4 * 1024 * 1024, maxNodes: 2048, maxDepth: 16 }) as PairedEvidence;
+    const v = readChecksummedPair(value);
+    if (!v) return null;
     const budget = inputBudget();
     const r = snapshot(request, budget) as SyntheticPairRequest;
     const p = snapshot(approvedSyntheticPlan, budget) as ApprovedSyntheticPlan;
-    if (requestFinding(r) || planFinding(p, r, createSyntheticRequestDigest(r)) || v.status === 'REJECTED') return false;
-    if (!['CONTINUE', 'INTEGRITY_STOP', 'AUTHORITY_STOP'].includes(v.interRoleGate!)) return false;
-    if (v.requestDigest !== createSyntheticRequestDigest(r) || v.pairId !== r.pairId || v.asOf !== r.asOf) return false;
+    if (requestFinding(r) || planFinding(p, r, createSyntheticRequestDigest(r)) || v.status === 'REJECTED') return null;
+    if (!['CONTINUE', 'INTEGRITY_STOP', 'AUTHORITY_STOP'].includes(v.interRoleGate!)) return null;
+    if (v.requestDigest !== createSyntheticRequestDigest(r) || v.pairId !== r.pairId || v.asOf !== r.asOf) return null;
     for (const [role, config] of [[v.from, r.from], [v.to, r.to]] as const) {
-      if (role.status !== 'NOT_RUN' && role.runId !== config.runId) return false;
-      if (!Array.isArray(role.findings)) return false;
+      if (role.status !== 'NOT_RUN' && role.runId !== config.runId) return null;
+      if (!Array.isArray(role.findings)) return null;
       if (role.status === 'REJECTED') {
-        if (role.provenance !== null || role.findings.length !== 1) return false;
+        if (role.provenance !== null || role.findings.length !== 1) return null;
         // Malformed raw evidence is deliberately absent. Only schema-defined diagnostics
         // can be checked on readback; this does not attest the discarded payload.
         const key = config.role === 'FROM' ? 'from' : 'to';
@@ -450,31 +465,56 @@ export function verifySyntheticPairEvidence(value: unknown, request: SyntheticPa
         if (role.evaluation) {
           errors.length = 0;
           for (const code of ['PROVENANCE_INVALID', 'EVALUATION_INVALID', 'MODEL_ID_MISMATCH']) errors.push({ code, path: `$.${key}`, message: 'provenance could not be packaged' });
-        } else if (role.scriptedEvidence !== null) return false;
-        if (!errors.some(error => canonical(error) === canonical(role.findings[0]))) return false;
-      } else if (role.findings.length !== 0) return false;
+        } else if (role.scriptedEvidence !== null) return null;
+        if (!errors.some(error => canonical(error) === canonical(role.findings[0]))) return null;
+      } else if (role.findings.length !== 0) return null;
       if (role.evaluation) {
-        if (scriptFinding({ runId: role.runId, evidence: role.scriptedEvidence }, '$', config)) return false;
-        if (canonical(role.evaluation) !== canonical(scoreExactFixture(r.fixture, normalizedEvidence(role.scriptedEvidence!)))) return false;
+        if (scriptFinding({ runId: role.runId, evidence: role.scriptedEvidence }, '$', config)) return null;
+        if (canonical(role.evaluation) !== canonical(scoreExactFixture(r.fixture, normalizedEvidence(role.scriptedEvidence!)))) return null;
       }
       if (role.provenance) {
         const expected = createProvenanceRecord({ role: config.role, origin: 'SYNTHETIC_TEST', capturedAt: r.asOf, codeCommit: r.codeCommit,
           runtime: { adapter: 'lmstudio-smoke-v1', endpoint: config.endpoint, modelId: config.modelId, temperature: 0, timeoutMs: config.timeoutMs, maxOutputTokens: config.maxOutputTokens }, evaluation: role.evaluation! });
-        if (!expected.ok || canonical(expected.record) !== canonical(role.provenance)) return false;
+        if (!expected.ok || canonical(expected.record) !== canonical(role.provenance)) return null;
       }
     }
     const complete = v.from.status === 'RECORDED' && v.to.status === 'RECORDED' && v.from.evaluation!.verdict !== 'INCONCLUSIVE' && v.to.evaluation!.verdict !== 'INCONCLUSIVE';
-    if (v.status !== (complete ? 'COMPLETE' : 'INCOMPLETE')) return false;
-    if (v.interRoleGate !== 'CONTINUE' && v.to.status !== 'NOT_RUN') return false;
-    if (v.from.status === 'REJECTED' && v.to.status !== 'NOT_RUN') return false;
-    if (v.from.status === 'NOT_RUN' || (v.interRoleGate === 'CONTINUE' && v.from.status === 'RECORDED' && v.to.status === 'NOT_RUN')) return false;
+    if (v.status !== (complete ? 'COMPLETE' : 'INCOMPLETE')) return null;
+    if (v.interRoleGate !== 'CONTINUE' && v.to.status !== 'NOT_RUN') return null;
+    if (v.from.status === 'REJECTED' && v.to.status !== 'NOT_RUN') return null;
+    if (v.from.status === 'NOT_RUN' || (v.interRoleGate === 'CONTINUE' && v.from.status === 'RECORDED' && v.to.status === 'NOT_RUN')) return null;
     const findings: PairFinding[] = [];
     if (v.from.status !== 'REJECTED' && v.interRoleGate !== 'CONTINUE') findings.push({ code: v.interRoleGate!, path: '$.scriptedEvidence.interRoleGate', message: 'inter-role gate stopped TO consumption' });
-    if (canonical(v.findings) !== canonical([...findings, ...v.from.findings, ...v.to.findings])) return false;
+    if (canonical(v.findings) !== canonical([...findings, ...v.from.findings, ...v.to.findings])) return null;
     const trace: PairTrace[] = ['RECEIVED', 'ADMITTED'];
     if (v.from.evaluation) trace.push('FROM_RECORDED');
     if (v.to.evaluation) trace.push('TO_RECORDED');
     if (v.from.status === 'REJECTED' || v.to.status === 'REJECTED' || v.interRoleGate !== 'CONTINUE') trace.push('STOPPED');
-    return canonical(v.trace) === canonical(trace);
-  } catch { return false; }
+    return canonical(v.trace) === canonical(trace) ? v : null;
+  } catch { return null; }
+}
+
+/** Verify stored evidence against caller-pinned inputs and scores recomputed from the pinned fixture. */
+export function verifySyntheticPairEvidence(
+  value: unknown, request: SyntheticPairRequest, approvedSyntheticPlan: ApprovedSyntheticPlan
+): boolean {
+  return readVerifiedSyntheticPair(value, request, approvedSyntheticPlan) !== null;
+}
+
+/** Return determinate synthetic outcomes only after verifying the stored evidence. */
+export function readSyntheticPairForComparison(
+  value: unknown, pinnedRequest: SyntheticPairRequest, pinnedPlan: ApprovedSyntheticPlan
+): SyntheticPairComparisonReadback {
+  const labels = { origin: 'SYNTHETIC_TEST', replacementReady: false } as const;
+  const pair = readVerifiedSyntheticPair(value, pinnedRequest, pinnedPlan);
+  if (!pair) return { ...labels, ok: false, reason: 'EVIDENCE_INVALID' };
+
+  const fromVerdict = pair.from.evaluation?.verdict;
+  const toVerdict = pair.to.evaluation?.verdict;
+  if (pair.status !== 'COMPLETE' || !fromVerdict || !toVerdict ||
+      fromVerdict === 'INCONCLUSIVE' || toVerdict === 'INCONCLUSIVE') {
+    return { ...labels, ok: false, reason: 'PAIR_INCOMPLETE' };
+  }
+
+  return { ...labels, ok: true, pairDigest: pair.pairDigest, fromVerdict, toVerdict };
 }
