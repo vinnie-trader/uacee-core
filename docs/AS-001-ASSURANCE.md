@@ -74,4 +74,22 @@ The workflow retains `node-version: '22'`. Static review found no newly introduc
 - [ ] Keep SCRUM-13, scientific foundation/SCRUM-36, Neo4j/SCRUM-22, CHRONOS v0.3 and integrated acceptance obligations open unless separately accepted by their authorised owners.
 - [ ] Record residual risks and explicit G2 decision. Obtain a separate exact-head G3 authorisation before merge. No branch protection or delegated authority activation is implied.
 
+## R01 remediation addendum — 26 November 2026
+
+The tables above preserve the original delivery self-review. IA-002 subsequently confirmed AS001-IA002-F01 and the human withheld G2. R01 corrects the shared unknown-field validator with an explicit undefined comparison. [Five new regression tests](../tests/paired-unknown-fields.test.ts) cover empty/masking keys at request/fixture/oracle, configuration, plan/permission, script/role/evidence, output checksum and pinned readback boundaries, plus unchanged valid controls and stop gates. The four defect groups fail before the fix and pass afterward. All ten original test files (122 tests) are byte-identical to delivery. [Raw full-suite output](evidence/AS-001-R01/npm-test.txt): 127 passed, zero failed/skipped; [typecheck](evidence/AS-001-R01/typecheck.txt): exit 0.
+
+| Original criterion | R01 evidence / retained limitation |
+|---|---|
+| AC1 | F01 reproduced, root cause identified, correction/tests/catalogue linked; independent closure pending |
+| AC2 | Same seven authored CLI scenarios; CLI source unchanged |
+| AC3 | Seven fresh packages, each repeated in separate processes; original seven packages also reproduced with their original commit declaration; hashes in [manifest](evidence/AS-001-R01/verification.json). Historical evidence unchanged |
+| AC4 | 122 original tests unchanged plus five new regressions; full suite/typecheck pass on Node 24.21.0; network tests retained; Node 22 and clean install unverified |
+| AC5 | Workflow unchanged by R01; original two-path correction preserved; remote exact-head CI remains unverified |
+| AC6 | Additive defect/traceability/delivery/handover records; historical FAIL and governance obligations retained |
+| AC7 | Local source commit plus evidence/documentation commit; [self-contained report](AS-001-R01-DELIVERY.md); separate agent must independently retest exact final HEAD |
+
+The full original AC1–AC7 table was recovered from the archived planning response and copied into [original records](AS-001-ORIGINAL-RECORDS.md). Original G1/additional-condition and original mandate user messages are only available as API-truncated excerpts; full archival of those remains incomplete. [Current authority records](AS-001-R01-AUTHORITY.md) preserve the complete later IA-002 instruction and R01 work order. No missing condition is waived or reconstructed as an original.
+
+R01 is engineering self-verification. The remediator previously performed IA-002 in this conversation and is no longer independent for R01 assurance. G2 remains withheld, G3 unapproved; only an authorised human can dispose of those gates. The original checklist remains applicable. No readiness claim, live model, push, merge, deployment, dependency/runtime installation or governance activation occurred.
+
 LTH — Loyalty · Truth · Honour.
