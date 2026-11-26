@@ -5,7 +5,7 @@
   "transformations": {
     "personalRuntimePrefix": "<UACEE_NODE22_RUNTIME>",
     "temporaryVerificationRoot": "<VERIFICATION_TEMP_ROOT>",
-    "semanticContentChanged": "F06/F07 interpretation corrected through the append-only correction; raw execution facts remain unchanged",
+    "semanticContentChanged": "F06/F07 interpretation corrected through the append-only correction; raw execution facts remain unchanged"
   },
   "derivatives": [
     {
