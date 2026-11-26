@@ -1,0 +1,30 @@
+{
+  "kind": "AS001_APPEND_ONLY_EVIDENCE_CORRECTION",
+  "designation": "F06-F07-correction-2026-11-26",
+  "createdAt": "2026-11-26",
+  "corrects": "docs/evidence/AS-001-POST-STANDARDISATION-2026-11-26/verification.json",
+  "originalRecordSha256": "199cca39763a4f5cf37245bd2502776ca61e062331eff2d4e60ce027f3d2042e",
+  "historicalRecordsModified": false,
+  "F06_workflowHash": {
+    "incorrectRecordedValue": "4114e3847697bcb97b62bdad807376fc89a57e7a082c9662d1a19b590a1fce23",
+    "correctedValue": "3a60ecae8f931a509d7acc8c1afc5eb88ec70fcfcf39b3df9061f0d1765b5bf9",
+    "directCurrentWorkflowSha256": "3a60ecae8f931a509d7acc8c1afc5eb88ec70fcfcf39b3df9061f0d1765b5bf9",
+    "configHashesRecordedValue": "3a60ecae8f931a509d7acc8c1afc5eb88ec70fcfcf39b3df9061f0d1765b5bf9",
+    "supportingEvidence": [
+      ".github/workflows/profile-validation.yml",
+      "docs/evidence/AS-001-POST-STANDARDISATION-2026-11-26/config-hashes.txt"
+    ],
+    "cause": "UNVERIFIED: the recorded and current hashes are consistent with the verification record predating the later D01 workflow assertion change, but the capture sequence alone does not prove causation."
+  },
+  "F07_modelMismatch": {
+    "correctOverallPairedEvidenceStatus": "INCOMPLETE",
+    "correctFromRoleOutcome": "PASS",
+    "correctToRoleOutcome": "REJECTED",
+    "incorrectSummaryValue": "REJECTED",
+    "rawScenarioSha256": "e00bf5088164c8ba4d4997d457070107321ed593b0ac570111567daaf6a56560",
+    "supportingContract": "docs/CED-WO-001-PAIRED-EVALUATION-DESIGN.md",
+    "supportingDocumentation": "docs/PAIRED-EVALUATION.md",
+    "supportingTests": "tests/synthetic-pair-cli.test.ts",
+    "disposition": "Summary interpretation corrected; application behaviour and raw execution evidence are unchanged."
+  }
+}

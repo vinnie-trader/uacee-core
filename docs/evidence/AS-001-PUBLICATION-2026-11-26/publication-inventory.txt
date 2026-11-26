@@ -1,0 +1,20 @@
+# Publication-safe proposed inventory
+
+# This inventory intentionally excludes the unsanitised post-standardisation
+# evidence directory and all raw machine-specific execution logs.
+
+docs/evidence/AS-001-PUBLICATION-2026-11-26/publication-inventory.txt
+
+.github/workflows/profile-validation.yml
+README.md
+package.json
+package-lock.json
+.node-version
+scripts/activate-node22.sh
+docs/evidence/AS-001-POST-STANDARDISATION-2026-11-26/correction-2026-11-26.json
+docs/evidence/AS-001-PUBLICATION-2026-11-26/derivative-manifest.json
+docs/evidence/AS-001-PUBLICATION-2026-11-26/derivative-rules.txt
+docs/evidence/AS-001-PUBLICATION-2026-11-26/verification-sanitized.json
+docs/evidence/AS-001-PUBLICATION-2026-11-26/source-and-runtime-sanitized.txt
+docs/evidence/AS-001-PUBLICATION-2026-11-26/activation-sanitized.txt
+docs/evidence/AS-001-PUBLICATION-2026-11-26/synthetic-scenarios-sanitized.txt

@@ -1,0 +1,81 @@
+{
+  "kind": "AS001_POST_STANDARDISATION_BOUNDED_ASSURANCE",
+  "designation": "AS-001-post-standardisation-2026-11-26-provisional",
+  "designationNote": "No authoritative IA-003/IA-004 numbering convention was found. This record is uniquely named and provisional; it does not replace IA-004 or historical evidence.",
+  "appendOnlyCorrection": "../AS-001-POST-STANDARDISATION-2026-11-26/correction-2026-11-26.json",
+  "capturedAt": "2026-11-26",
+  "sourceState": {
+    "baseCommit": "2a4b9924df1dd3a04837c149f7eb54036385162b",
+    "exactCommitVerification": false,
+    "workingTree": "dirty; verification used the complete working tree copied into a fresh temporary isolation",
+    "statusEvidence": "working-tree-status-at-verification.txt",
+    "trackedManifest": "tracked-files-at-verification.txt",
+    "statusSha256": "bab00bf4da934bb7e8f278fbe777076a46245cff10d27af35f9643c66be86e90",
+    "trackedManifestSha256": "e1d3e07b906a5d4035a94dcfaec6861396bdc05789b0e6b47b59adf4f925e141"
+  },
+  "runtime": {
+    "node": "v22.23.5",
+    "npm": "10.9.9",
+    "platform": "darwin",
+    "arch": "arm64",
+    "nodeExecutable": "<UACEE_NODE22_RUNTIME>/bin/node",
+    "npmExecutable": "<UACEE_NODE22_RUNTIME>/bin/npm",
+    "activation": "source scripts/activate-node22.sh",
+    "automaticActivation": false,
+    "persistentPathOutsideRepository": true,
+    "globalShellConfigurationModified": false,
+    "archiveSha256": "e7131995759b61a0170b646010d2ad35a5d37b4cb0d471f3e8317eac6f742f3d",
+    "archiveChecksumSource": "https://nodejs.org/dist/v22.23.5/SHASUMS256.txt"
+  },
+  "configurationHashes": {
+    "packageJson": "68d1c9af3727a527e1c2439d0b29e511bd64ddf692c3efb98aeb67812b60453e",
+    "packageLock": "b6c76031ef75a4036134014ac494a0a7c997a36200c29849b2a432fb26087b0e",
+    "nodeVersion": "b2afc67902c3f2fda89443fd46f58866d10ae3313e6b23257ecf6d4b322cfc90",
+    "workflow": "3a60ecae8f931a509d7acc8c1afc5eb88ec70fcfcf39b3df9061f0d1765b5bf9",
+    "activationScript": "recorded in config-hashes.txt"
+  },
+  "checks": {
+    "nodeVersionAssertion": {"exitCode": 0, "raw": "node-assert.txt"},
+    "npmVersionAssertion": {"exitCode": 0, "raw": "node-assert.txt"},
+    "npmCi": {"command": "npm ci --ignore-scripts --no-audit --no-fund", "exitCode": 0, "result": "13 packages added", "raw": "npm-ci.txt"},
+    "typecheck": {"command": "npm run typecheck", "exitCode": 0, "raw": "typecheck.txt", "sha256": "9d4087983e962c3d862f78d00405bb913d9159c5332d972edd17e15c2b8bc05c"},
+    "fullTests": {"command": "npm test", "exitCode": 0, "tests": 127, "passed": 127, "failed": 0, "skipped": 0, "raw": "npm-test.txt"},
+    "f01Regression": {"command": "node --import tsx --test tests/paired-unknown-fields.test.ts", "exitCode": 0, "tests": 5, "passed": 5, "failed": 0, "raw": "f01.txt"},
+    "syntheticScenarios": {"exitCode": 0, "scenarios": {"pass-pass": "COMPLETE", "pass-fail": "COMPLETE", "timeout": "INCOMPLETE", "integrity-stop": "INCOMPLETE", "authority-stop": "INCOMPLETE", "expired-plan": "REJECTED", "model-mismatch": "INCOMPLETE"}, "raw": "synthetic-scenarios.txt", "modelMismatchFromRole": "PASS", "modelMismatchToRole": "REJECTED"},
+    "profileValidation": {"command": "npm run validate:profile -- examples/evaluation-profile.template.json", "exitCode": 0, "raw": "validate-profile.txt"},
+    "semanticPreflight": {"exitCode": 2, "status": "BLOCKED", "executionReady": false, "requiredFinding": "MODEL_UNSELECTED", "assertionExitCode": 0, "raw": "preflight-result.json", "assertionRaw": "preflight-assert.txt"}
+  },
+  "preflightReconciliation": {
+    "priorDiscrepancy": "The earlier wrapper attempted to read preflight-result.json from the wrong directory, producing a filesystem ENOENT; the product preflight command itself exited 2 and emitted valid BLOCKED JSON.",
+    "correctedAssertion": "Reads the captured output at its explicit isolation path and verifies BLOCKED, executionReady false, and MODEL_UNSELECTED; exit 0.",
+    "invalidSyntheticInvocation": "The first synthetic command omitted required scenario and commit arguments and exited 64; it was preserved as synthetic-invalid-invocation.txt, then all seven valid scenarios passed."
+  },
+  "ciPathCoverage": {
+    "evaluationPath": "src/evaluation/**",
+    "adapterPath": "src/adapters/**",
+    "remoteExactHeadExecution": "NOT_RUN; no remote dispatch or push authorised"
+  },
+  "acceptance": {
+    "AC1": "PARTIAL: traceability and evidence captured; independent closure pending",
+    "AC2": "PASS_LOCAL: synthetic CLI and seven scenarios verified",
+    "AC3": "PASS_LOCAL: clean install, exact runtime, hashes and raw outputs captured",
+    "AC4": "PASS_LOCAL: 127 tests, typecheck, F01 and no-live-model boundaries pass",
+    "AC5": "PARTIAL: path correction and local CI-equivalent checks pass; remote exact-head CI not run",
+    "AC6": "PASS_LOCAL: runtime documentation and separate evidence archive added; historical evidence preserved",
+    "AC7": "OPEN: no commit authorised, remote CI not run, independent assurance required",
+    "G2": "HOLD; not self-approved"
+  },
+  "historicalEvidenceIntegrity": {
+    "originalNode24VerificationSha256": "75486dc60e4892e9e84d4cf6b6f0713d28d70e1767b85056c776d8a165488ba0",
+    "node24R01VerificationSha256": "0757759dac1ac4e7f3bc9a520fbc47fd6e7b7f21803c1e84f7af294ff7f6e4b3",
+    "provisionalIA004VerificationSha256": "095e1955b7160cd277458cf3a99610ec20ffd24496a28796c2db58ab7f02843e",
+    "historicalRecordsModified": false
+  },
+  "limitations": [
+    "The verification is against a dirty working tree, not an immutable commit.",
+    "GitHub Actions was not remotely executed.",
+    "CI now asserts npm 10.9.9, but that assertion remains unexecuted remotely.",
+    "Local activation is explicit, not automatic in a new terminal.",
+    "The macOS sandbox required OPENSSL_CONF=/dev/null for Node npm invocations; this is an execution-environment restriction, not a repository runtime setting."
+  ]
+}
