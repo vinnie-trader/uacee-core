@@ -1,0 +1,7 @@
+pass-pass exit=0 output=<VERIFICATION_TEMP_ROOT>/synthetic-pass-pass.json
+pass-fail exit=0 output=<VERIFICATION_TEMP_ROOT>/synthetic-pass-fail.json
+timeout exit=0 output=<VERIFICATION_TEMP_ROOT>/synthetic-timeout.json
+integrity-stop exit=0 output=<VERIFICATION_TEMP_ROOT>/synthetic-integrity-stop.json
+authority-stop exit=0 output=<VERIFICATION_TEMP_ROOT>/synthetic-authority-stop.json
+expired-plan exit=0 output=<VERIFICATION_TEMP_ROOT>/synthetic-expired-plan.json
+model-mismatch exit=0 output=<VERIFICATION_TEMP_ROOT>/synthetic-model-mismatch.json

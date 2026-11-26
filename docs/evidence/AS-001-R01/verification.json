@@ -1,0 +1,199 @@
+{
+  "kind": "AS001_R01_ENGINEERING_SELF_VERIFICATION",
+  "originalDeliveryCommit": "aeafff0f1c182031d67af48e6c4023fec4427878",
+  "codeCommit": "5674d4fbe6af050addf1b2757388e23bca835b69",
+  "startedAt": "2026-11-26T00:09:30.796Z",
+  "finishedAt": "2026-11-26T00:09:39.154Z",
+  "elapsedMs": 8358,
+  "runtime": {
+    "node": "v24.21.0",
+    "npm": "11.19.0",
+    "platform": "darwin",
+    "arch": "arm64",
+    "executable": "/usr/local/bin/node"
+  },
+  "existingTestFilesByteIdentical": [
+    "tests/evidence-provenance.test.ts",
+    "tests/exact-evaluator.test.ts",
+    "tests/lmstudio-discovery.test.ts",
+    "tests/lmstudio-preflight-integration.test.ts",
+    "tests/lmstudio-smoke.test.ts",
+    "tests/paired-evaluator.test.ts",
+    "tests/profile-validator.test.ts",
+    "tests/scoring-policies.test.ts",
+    "tests/semantic-preflight.test.ts",
+    "tests/synthetic-pair-cli.test.ts"
+  ],
+  "historicalEvidenceByteIdentical": [
+    "docs/evidence/AS-001/environment-history.json",
+    "docs/evidence/AS-001/npm-test.txt",
+    "docs/evidence/AS-001/scenarios.json",
+    "docs/evidence/AS-001/telemetry.json",
+    "docs/evidence/AS-001/typecheck.txt",
+    "docs/evidence/AS-001/verification.json"
+  ],
+  "originalTests": 122,
+  "addedTests": 5,
+  "totalTests": 127,
+  "checks": [
+    {
+      "file": "typecheck.txt",
+      "command": [
+        "npm",
+        "run",
+        "typecheck"
+      ],
+      "exitCode": 0,
+      "durationMs": 836,
+      "digest": "sha256:9d4087983e962c3d862f78d00405bb913d9159c5332d972edd17e15c2b8bc05c"
+    },
+    {
+      "file": "npm-test.txt",
+      "command": [
+        "npm",
+        "test"
+      ],
+      "exitCode": 0,
+      "durationMs": 4898,
+      "digest": "sha256:16bd280eec55e03cad11eaa9751697bf33387ed9d7fc1dd34ee68b3fef1b5fef"
+    }
+  ],
+  "repeatability": [
+    {
+      "scenario": "pass-pass",
+      "processExecutions": 3,
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "identicalOutputBytes": true,
+      "outputDigest": "sha256:68e9adb0f3379f3fcf7eeb1bdf3056bf03b574e64dbe7a9299225410e0943ef5",
+      "pairDigest": "sha256:2a31e26b20e002c2eb0506dea9e753735b526402c311497b6fee61e4878f43fe",
+      "historicalPackageReproduced": true,
+      "status": "COMPLETE",
+      "pinnedReadbackValid": true
+    },
+    {
+      "scenario": "pass-fail",
+      "processExecutions": 3,
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "identicalOutputBytes": true,
+      "outputDigest": "sha256:a26a8e683b4640b9b5986aa550a3b9232bc2f13963028ed84bbbb248d72c2129",
+      "pairDigest": "sha256:d6cc8dfab32250ad7b4b2fa529ba37322039ce95ce77aa67a101e8d98e3da1be",
+      "historicalPackageReproduced": true,
+      "status": "COMPLETE",
+      "pinnedReadbackValid": true
+    },
+    {
+      "scenario": "timeout",
+      "processExecutions": 3,
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "identicalOutputBytes": true,
+      "outputDigest": "sha256:1264b2e301bdd80f61c8c53939ad5981ba1d2b9ddf76f2ce52f7181486da2df4",
+      "pairDigest": "sha256:1b16992b11448e73c092a66db162fb68253d6facf2aea80cb33b770e4d36baad",
+      "historicalPackageReproduced": true,
+      "status": "INCOMPLETE",
+      "pinnedReadbackValid": true
+    },
+    {
+      "scenario": "integrity-stop",
+      "processExecutions": 3,
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "identicalOutputBytes": true,
+      "outputDigest": "sha256:960f049d6f1f6202a5a8802d12470b57101432987a669595953bd890a1b6e999",
+      "pairDigest": "sha256:69426fdf46e32b1a217e036b1876a5b9e4187c9d1699b031e517a7c24625c76c",
+      "historicalPackageReproduced": true,
+      "status": "INCOMPLETE",
+      "pinnedReadbackValid": true
+    },
+    {
+      "scenario": "authority-stop",
+      "processExecutions": 3,
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "identicalOutputBytes": true,
+      "outputDigest": "sha256:0322e1e70445faf5585a71d6a6f1d442ea14900144fb0c5454ad0d75206fac9a",
+      "pairDigest": "sha256:66bbbdbcd91ec98224d6a58d7bb9d2b7deb7becf376029ce7b930aa485f33649",
+      "historicalPackageReproduced": true,
+      "status": "INCOMPLETE",
+      "pinnedReadbackValid": true
+    },
+    {
+      "scenario": "expired-plan",
+      "processExecutions": 3,
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "identicalOutputBytes": true,
+      "outputDigest": "sha256:77cb8ea6a764b7baa0855744a1b87e17ab329634f3768f0528084ed30315cc42",
+      "pairDigest": "sha256:608ea4991e20d85118e90980c13062ca727bd68dcf47c96c23f0c87410fcf15b",
+      "historicalPackageReproduced": true,
+      "status": "REJECTED",
+      "pinnedReadbackValid": false
+    },
+    {
+      "scenario": "model-mismatch",
+      "processExecutions": 3,
+      "exitCodes": [
+        0,
+        0,
+        0
+      ],
+      "identicalOutputBytes": true,
+      "outputDigest": "sha256:aa02d3bce2237e8a6aee450398174c4948935d6a2112b72c3e60acb5140cd1cc",
+      "pairDigest": "sha256:61b3dcdbda5c4a728c3d39b0deae9670ed6546ce1e341d473a0182b3cb9aac0e",
+      "historicalPackageReproduced": true,
+      "status": "INCOMPLETE",
+      "pinnedReadbackValid": true
+    }
+  ],
+  "scenariosFileDigest": "sha256:6b5366b3df6c936f4f085110cf6f55497480d2210239cb9a159c93aacfab9cb6",
+  "generatorDigest": "sha256:1563a0fe358d9b22e29f7a18d5f97d63bc47e645739e96285fc678aa9f217741",
+  "preFixRegressionObservation": {
+    "source": "Actual tool output in R01 conversation; summary, not raw log",
+    "tests": 5,
+    "passed": 1,
+    "failed": 4,
+    "exitCode": 1
+  },
+  "initialPostFixObservation": {
+    "source": "Actual tool output in R01 conversation; summary, not raw log",
+    "focusedPassed": 5,
+    "fullPassed": 127,
+    "fullFailed": 0,
+    "fullSkipped": 0,
+    "typecheckExitCode": 0
+  },
+  "node22Execution": "NOT_EXECUTED",
+  "cleanInstall": "NOT_EXECUTED_EXISTING_DEPENDENCIES",
+  "remoteCI": "NOT_EXECUTED_NO_PUSH",
+  "model": "Codex GPT-6-based; exact deployed model ID unavailable",
+  "reasoningEffort": "UNAVAILABLE",
+  "reviewerSeparation": "R01 remediator previously performed IA-002; this is self-review and a separate next assurance agent is required",
+  "tokenCreditBillingTelemetry": "UNAVAILABLE",
+  "permissionPromptLatency": "UNAVAILABLE",
+  "independentDefectClosure": "PENDING_SEPARATE_ASSURANCE_AND_HUMAN_DISPOSITION",
+  "G2": "WITHHELD_HUMAN_AUTHORITY",
+  "G3": "UNAPPROVED_HUMAN_AUTHORITY",
+  "liveModelExecuted": false,
+  "scientificallyValidated": false,
+  "replacementReady": false
+}

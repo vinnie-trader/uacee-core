@@ -1,0 +1,5 @@
+active=1
+node=v22.23.5
+npm=10.9.9
+node_path=<UACEE_NODE22_RUNTIME>/bin/node
+npm_path=<UACEE_NODE22_RUNTIME>/bin/npm

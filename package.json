@@ -5,15 +5,17 @@
   "type": "module",
   "description": "UACEE FROM-to-TO feasibility profile validation",
   "engines": {
-    "node": ">=20"
+    "node": ">=22 <23"
   },
+  "packageManager": "npm@10.9.9",
   "scripts": {
     "validate:profile": "tsx src/cli/validate-profile.ts",
     "test": "node --import tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
     "preflight:profile": "tsx src/cli/preflight-profile.ts",
     "discover:lmstudio": "tsx src/cli/discover-lmstudio.ts",
-    "smoke:lmstudio": "tsx src/cli/smoke-lmstudio.ts"
+    "smoke:lmstudio": "tsx src/cli/smoke-lmstudio.ts",
+    "demo:paired": "tsx src/cli/demo-synthetic-pair.ts"
   },
   "dependencies": {
     "ajv": "8.17.1",

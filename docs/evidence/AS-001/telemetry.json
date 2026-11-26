@@ -1,0 +1,16 @@
+{
+  "kind": "AS001_EXECUTION_WINDOW",
+  "startObserved": "2026-11-25T23:12:53.000Z",
+  "reportVerificationCutoff": "2026-11-25T23:24:58.214Z",
+  "elapsedSeconds": 725,
+  "measurement": "UTC elapsed time to report cutoff; subsequent documentation commit and final exact-head audit excluded",
+  "humanInterventionsAfterG1": 0,
+  "materialEscalations": 0,
+  "confirmedNewTestHarnessDefectsRemediated": 2,
+  "permissionRelatedBaselineTestInterruption": 1,
+  "tokenConsumption": null,
+  "creditConsumption": null,
+  "billingTelemetry": "UNAVAILABLE",
+  "liveModelExecuted": false,
+  "replacementReady": false
+}

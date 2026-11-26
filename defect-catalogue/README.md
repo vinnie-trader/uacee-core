@@ -28,6 +28,7 @@ Report potentially serious issues promptly; never suppress findings because they
 ## Catalogue index
 
 - [SCRUM-13 — Controlled LM Studio inference observations](./SCRUM-13.md)
+- [AS-001 — Synthetic delivery and assurance findings](./AS-001.md)
 
 ## Boundaries
 

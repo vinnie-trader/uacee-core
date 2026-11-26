@@ -1,0 +1,38 @@
+{
+  "kind": "AS001_PUBLICATION_DERIVATIVE_MANIFEST",
+  "sourceVisibility": "UNVERIFIED_GITHUB_API_404; treat repository as potentially private",
+  "rawEvidencePreservedSeparately": true,
+  "transformations": {
+    "personalRuntimePrefix": "<UACEE_NODE22_RUNTIME>",
+    "temporaryVerificationRoot": "<VERIFICATION_TEMP_ROOT>",
+    "semanticContentChanged": "F06/F07 interpretation corrected through the append-only correction; raw execution facts remain unchanged"
+  },
+  "derivatives": [
+    {
+      "source": "../AS-001-POST-STANDARDISATION-2026-11-26/verification.json",
+      "sourceSha256": "199cca39763a4f5cf37245bd2502776ca61e062331eff2d4e60ce027f3d2042e",
+      "derivative": "verification-sanitized.json",
+      "derivativeSha256": "9c889f5bd7c2d956a020b9134fd7cd615f9c3f1203667949652f9c7d85409964"
+    },
+    {
+      "source": "../AS-001-POST-STANDARDISATION-2026-11-26/source-and-runtime.txt",
+      "sourceSha256": "fefaa57be2f138aa9130eebb0ff5c0caec2cd0c196e8d7d0c10a57ad931195a2",
+      "derivative": "source-and-runtime-sanitized.txt",
+      "derivativeSha256": "70db7fcd5b57bfb5e90e94d67c5e47016611d9c9e6bb3f2ae0dfdcb36fd63654"
+    },
+    {
+      "source": "../AS-001-POST-STANDARDISATION-2026-11-26/activation.txt",
+      "sourceSha256": "32d6540a26f68fee8a355baab0d16f7a9c78b6f15a9af514f756e0dcb5bdccef",
+      "derivative": "activation-sanitized.txt",
+      "derivativeSha256": "98df8c954175b8082f77d113f0622ff4b89f9b88ea54e6bee570b546a6a1041e"
+    },
+    {
+      "source": "../AS-001-POST-STANDARDISATION-2026-11-26/synthetic-scenarios.txt",
+      "sourceSha256": "6151f419de4af2b6ca6332fd0aaecf26d6c639b5d3a8082d1e6f657fb19b969a",
+      "derivative": "synthetic-scenarios-sanitized.txt",
+      "derivativeSha256": "c7bc62aae7d566511351c7e85a4132cc0f60ccf0f3720ee84b22f9157bdc9eae"
+    }
+  ],
+  "publicationInventory": "publication-inventory.txt",
+  "rawAuditArchive": "Downloads/UACEE-AS-001-D06-Private-Raw-Evidence.zip"
+}
