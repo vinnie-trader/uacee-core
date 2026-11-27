@@ -82,3 +82,15 @@ Two separate processes with identical arguments produce identical output bytes a
 The fixture source reference is now `synthetic-fixture:SYN-PAIR-001/v1`; its expected literal `OK`, founder approval reference, strict scorer and all baseline assertions are preserved. This labelling correction changes newly computed synthetic fixture digests; it does not rewrite historical records.
 
 See [assurance traceability](AS-001-ASSURANCE.md) and [sprint delivery](AS-001-DELIVERY.md) for results, limitations and independent acceptance gates.
+
+## Replay a retained comparison
+
+```sh
+npm run --silent replay:paired -- pair.json bindings.json "$TRUSTED_PAIR_DIGEST"
+```
+
+Set `TRUSTED_PAIR_DIGEST` to the independently retained canonical pair digest. Supply the raw evidence object in the first local file and independently retained `{"request": …, "plan": …}` in the second. The request includes the pinned fixture and oracle. Use trusted local paths to regular UTF-8 JSON files, up to 4 MiB for the pair (the library output budget) and 1 MiB for the bindings. Ordinary OS path resolution applies, including symlinks and network-mounted files. The CLI provides no filesystem sandbox; choose trusted local storage for offline replay. The command reads locally and prints one JSON line to stdout.
+
+A verified complete comparison exits 0 and returns the canonical digest and both verdicts, including a legitimate FAIL. All results carry `origin: SYNTHETIC_TEST` and `replacementReady: false`. Failure output contains only those labels, `ok: false` and a code. Exit 64 means `USAGE_INVALID`; exit 65 means `INPUT_INVALID`, `EVIDENCE_INVALID` or `DIGEST_MISMATCH`; exit 66 means the reader verified incomplete evidence (`PAIR_INCOMPLETE`).
+
+The canonical digest covers the library's evidence fields. JSON formatting can change without changing that digest. Verify an independently retained hash of the file bytes separately if exact serialization matters. Treat the digest as an integrity comparison only. It authenticates neither a grant nor the identity of the historical plan; multiple valid plans may verify the same pair. Obtain the trusted digest and bindings independently of the evidence being admitted.
