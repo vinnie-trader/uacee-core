@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import {
   createSyntheticRequestDigest,
+  readSyntheticPairForComparison,
   runSyntheticPair,
   verifyPairedEvidenceDigest,
   verifySyntheticPairEvidence,
@@ -377,7 +378,110 @@ test('PE14 provenance packaging rejection and exception preserve original FROM/T
     assert.ok(verifyPairedEvidenceDigest(v)); assert.ok(verifySyntheticPairEvidence(v, r, p));
   }
 });
-test('PE18 actual network instrumentation records zero calls across admitted and rejected paths', () => {
+test('synthetic comparison readback returns deterministic strict verdicts for complete stored pairs', () => {
+  const r = request();
+  const p = plan(r);
+  for (const [answer, toVerdict] of [['OK', 'PASS'], ['OK\n', 'FAIL']] as const) {
+    const evidence = run(r, script(success('OK'), success(answer)));
+    const stored = JSON.stringify(evidence);
+    const expected = {
+      ok: true, origin: 'SYNTHETIC_TEST', replacementReady: false,
+      pairDigest: evidence.pairDigest, fromVerdict: 'PASS', toVerdict
+    };
+    assert.deepEqual(readSyntheticPairForComparison(JSON.parse(stored), r, p), expected);
+    assert.deepEqual(readSyntheticPairForComparison(JSON.parse(stored), r, p), expected);
+  }
+});
+
+const invalidReadback = {
+  ok: false, reason: 'EVIDENCE_INVALID', origin: 'SYNTHETIC_TEST', replacementReady: false
+};
+const incompleteReadback = {
+  ...invalidReadback, reason: 'PAIR_INCOMPLETE'
+};
+
+test('synthetic comparison readback withholds both verdicts for verified incomplete pairs', () => {
+  const r = request();
+  const p = plan(r);
+  const mismatched = script();
+  if (mismatched.to.evidence.ok) mismatched.to.evidence.modelReturned = 'other-model';
+  const inputs = [
+    script({ ...blocked, code: 'REQUEST_TIMEOUT' }),
+    script(success('OK'), success('OK'), 'AUTHORITY_STOP'),
+    script(success('OK'), success('OK'), 'INTEGRITY_STOP'),
+    mismatched
+  ];
+  for (const input of inputs) {
+    const evidence = runSyntheticPair(r, p, input);
+    assert.equal(evidence.status, 'INCOMPLETE');
+    assert.equal(verifySyntheticPairEvidence(evidence, r, p), true);
+    assert.deepEqual(readSyntheticPairForComparison(evidence, r, p), incompleteReadback);
+  }
+});
+
+test('synthetic comparison readback rejects a different request, a plan for another request, and expiry', () => {
+  const r = request();
+  const p = plan(r);
+  const evidence = run(r);
+  const otherRequest = { ...r, pairId: 'other-pair' };
+  const otherPlan = plan(otherRequest);
+  const expiredPlan = { ...p, expiresAt: r.asOf };
+  const rejected = runSyntheticPair(r, expiredPlan, script());
+  assert.equal(rejected.status, 'REJECTED');
+
+  assert.deepEqual(readSyntheticPairForComparison(evidence, otherRequest, otherPlan), invalidReadback);
+  assert.deepEqual(readSyntheticPairForComparison(evidence, r, otherPlan), invalidReadback);
+  assert.deepEqual(readSyntheticPairForComparison(evidence, r, expiredPlan), invalidReadback);
+  assert.deepEqual(readSyntheticPairForComparison(rejected, r, expiredPlan), invalidReadback);
+});
+
+test('synthetic comparison readback accepts two valid plans for the same request', () => {
+  const r = request();
+  const original = plan(r);
+  const alternate = {
+    ...original,
+    reviewer: 'alternate-synthetic-reviewer',
+    expiresAt: '2026-11-26T00:00:00.000Z'
+  };
+  const evidence = runSyntheticPair(r, original, script());
+  const expected = {
+    ok: true, origin: 'SYNTHETIC_TEST', replacementReady: false,
+    pairDigest: evidence.pairDigest, fromVerdict: 'PASS', toVerdict: 'PASS'
+  };
+
+  for (const suppliedPlan of [original, alternate]) {
+    assert.equal(verifySyntheticPairEvidence(evidence, r, suppliedPlan), true);
+    assert.deepEqual(readSyntheticPairForComparison(evidence, r, suppliedPlan), expected);
+  }
+});
+
+test('synthetic comparison readback rejects a reversed trace even after checksum recomputation', () => {
+  const r = request();
+  const p = plan(r);
+  const evidence = run(r);
+  evidence.trace.reverse();
+  assert.equal(verifyPairedEvidenceDigest(evidence), false);
+  assert.deepEqual(readSyntheticPairForComparison(evidence, r, p), invalidReadback);
+  rehash(evidence);
+  assert.equal(verifyPairedEvidenceDigest(evidence), true);
+  assert.deepEqual(readSyntheticPairForComparison(evidence, r, p), invalidReadback);
+});
+
+test('synthetic comparison readback rejects unknown fields and avoids executing accessors', () => {
+  const r = request();
+  const p = plan(r);
+  const evidence = run(r);
+  assert.deepEqual(readSyntheticPairForComparison({ ...evidence, '': true, unexpected: true }, r, p), invalidReadback);
+
+  let reads = 0;
+  const withAccessor = Object.defineProperty(evidence, 'status', {
+    get() { reads++; return 'COMPLETE'; }
+  });
+  assert.deepEqual(readSyntheticPairForComparison(withAccessor, r, p), invalidReadback);
+  assert.equal(reads, 0);
+});
+
+test('PE18 synthetic comparison readback and evaluator make zero instrumented network calls', () => {
   const r = request(); const p = plan(r); const s = script();
   const result = child(`
     import {createRequire,syncBuiltinESMExports} from 'node:module';
@@ -387,16 +491,22 @@ test('PE18 actual network instrumentation records zero calls across admitted and
       for(const key of keys) require(name)[key]=deny;
     }
     require('node:net').Socket.prototype.connect=deny; syncBuiltinESMExports();
-    const {runSyntheticPair}=await import('./src/evaluation/paired-evaluator.ts');
+    const {readSyntheticPairForComparison,runSyntheticPair}=await import('./src/evaluation/paired-evaluator.ts');
     const r=${JSON.stringify(r)},p=${JSON.stringify(p)},s=${JSON.stringify(s)};
     const rows=[];
     for(const gate of ['CONTINUE','INTEGRITY_STOP','AUTHORITY_STOP']) rows.push(runSyntheticPair(r,p,{...s,interRoleGate:gate}));
     rows.push(runSyntheticPair(r,{...p,origin:'OPERATOR_REPORTED_LIVE'},s));
     rows.push(runSyntheticPair(r,p,{...s,from:{...s.from,evidence:{ok:false,status:'BLOCKED',code:'REQUEST_TIMEOUT',elapsedMs:1}}}));
     rows.push(runSyntheticPair(r,p,{...s,to:{...s.to,evidence:{...s.to.evidence,modelReturned:'wrong'}}}));
-    console.log(JSON.stringify({calls,rows}));
-  `) as { calls: number; rows: PairedEvidence[] };
+    const readbacks=rows.map(row=>readSyntheticPairForComparison(row,r,p));
+    console.log(JSON.stringify({calls,rows,readbacks}));
+  `) as { calls: number; rows: PairedEvidence[]; readbacks: unknown[] };
   assert.equal(result.calls, 0);
   assert.deepEqual(result.rows.map(v => v.status), ['COMPLETE', 'INCOMPLETE', 'INCOMPLETE', 'REJECTED', 'INCOMPLETE', 'INCOMPLETE']);
   for (const v of result.rows) assert.equal(v.replacementReady, false);
+  assert.deepEqual(result.readbacks, [
+    { ok: true, origin: 'SYNTHETIC_TEST', replacementReady: false,
+      pairDigest: result.rows[0].pairDigest, fromVerdict: 'PASS', toVerdict: 'PASS' },
+    incompleteReadback, incompleteReadback, invalidReadback, incompleteReadback, incompleteReadback
+  ]);
 });
