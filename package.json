@@ -15,7 +15,8 @@
     "preflight:profile": "tsx src/cli/preflight-profile.ts",
     "discover:lmstudio": "tsx src/cli/discover-lmstudio.ts",
     "smoke:lmstudio": "tsx src/cli/smoke-lmstudio.ts",
-    "demo:paired": "tsx src/cli/demo-synthetic-pair.ts"
+    "demo:paired": "tsx src/cli/demo-synthetic-pair.ts",
+    "replay:paired": "node --import tsx src/cli/replay-paired.ts"
   },
   "dependencies": {
     "ajv": "8.17.1",
