@@ -94,3 +94,11 @@ Set `TRUSTED_PAIR_DIGEST` to the independently retained canonical pair digest. S
 A verified complete comparison exits 0 and returns the canonical digest and both verdicts, including a legitimate FAIL. All results carry `origin: SYNTHETIC_TEST` and `replacementReady: false`. Failure output contains only those labels, `ok: false` and a code. Exit 64 means `USAGE_INVALID`; exit 65 means `INPUT_INVALID`, `EVIDENCE_INVALID` or `DIGEST_MISMATCH`; exit 66 means the reader verified incomplete evidence (`PAIR_INCOMPLETE`).
 
 The canonical digest covers the library's evidence fields. JSON formatting can change without changing that digest. Verify an independently retained hash of the file bytes separately if exact serialization matters. Treat the digest as an integrity comparison only. It authenticates neither a grant nor the identity of the historical plan; multiple valid plans may verify the same pair. Obtain the trusted digest and bindings independently of the evidence being admitted.
+
+For a single planned pair, request a denominator-labelled synthetic report:
+
+```sh
+npm run --silent replay:paired -- --report pair.json bindings.json "$TRUSTED_PAIR_DIGEST"
+```
+
+The report checks the external digest before exposing accounting. A verified incomplete pair exits 66 with planned 1, matched 0, role-specific exclusions and null paired percentages and delta. Completed pairs exit 0 with matched 1, each role's pass percentage, and TO minus FROM in percentage points. A completed FAIL/FAIL has two zero percentages and zero delta. These fields describe one retained pair. The default three-argument replay contract still applies without the flag.
