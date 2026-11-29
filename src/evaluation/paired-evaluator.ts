@@ -518,3 +518,24 @@ export function readSyntheticPairForComparison(
 
   return { ...labels, ok: true, pairDigest: pair.pairDigest, fromVerdict, toVerdict };
 }
+
+/** Describe one planned pair only after checking the external digest and bindings. */
+export function reportSyntheticPair(value: unknown, request: SyntheticPairRequest,
+  plan: ApprovedSyntheticPlan, trustedDigest: string) {
+  const pair = readVerifiedSyntheticPair(value, request, plan);
+  if (!pair) return { ok: false, code: 'EVIDENCE_INVALID' } as const;
+  if (pair.pairDigest !== trustedDigest) return { ok: false, code: 'DIGEST_MISMATCH' } as const;
+
+  const exclusions = [pair.from, pair.to].flatMap(role => {
+    if (role.status !== 'RECORDED') return [{ role: role.role, reason: String(role.status) }];
+    if (role.evaluation?.verdict === 'INCONCLUSIVE') return [{ role: role.role, reason: 'INCONCLUSIVE' }];
+    return [];
+  });
+  const matched = pair.status === 'COMPLETE';
+  const from = matched ? Number(pair.from.evaluation?.verdict === 'PASS') * 100 : null;
+  const to = matched ? Number(pair.to.evaluation?.verdict === 'PASS') * 100 : null;
+  return { ok: matched, ...(matched ? {} : { code: 'PAIR_INCOMPLETE' as const }),
+    planned: 1, matched: Number(matched), exclusions,
+    fromPassPercent: from, toPassPercent: to,
+    deltaPercentagePoints: from === null || to === null ? null : to - from } as const;
+}
