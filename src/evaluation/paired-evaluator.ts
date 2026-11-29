@@ -521,14 +521,22 @@ export function readSyntheticPairForComparison(
 
 /** Describe one planned pair only after checking the external digest and bindings. */
 export function reportSyntheticPair(value: unknown, request: SyntheticPairRequest,
-  plan: ApprovedSyntheticPlan, trustedDigest: string) {
+  plan: ApprovedSyntheticPlan, trustedDigest: string, options?: { classifyBlockedExclusions: boolean }) {
   const pair = readVerifiedSyntheticPair(value, request, plan);
   if (!pair) return { ok: false, code: 'EVIDENCE_INVALID' } as const;
   if (pair.pairDigest !== trustedDigest) return { ok: false, code: 'DIGEST_MISMATCH' } as const;
 
   const exclusions = [pair.from, pair.to].flatMap(role => {
     if (role.status !== 'RECORDED') return [{ role: role.role, reason: String(role.status) }];
-    if (role.evaluation?.verdict === 'INCONCLUSIVE') return [{ role: role.role, reason: 'INCONCLUSIVE' }];
+    if (role.evaluation?.verdict === 'INCONCLUSIVE') {
+      let reason = 'INCONCLUSIVE';
+      const execution = role.evaluation.execution;
+      if (options?.classifyBlockedExclusions && execution?.ok === false) {
+        if (execution.code === 'REQUEST_TIMEOUT') reason = 'TIMEOUT';
+        if (execution.code === 'IMAGE_BLOCKED') reason = 'BLOCKED_IMAGE';
+      }
+      return [{ role: role.role, reason }];
+    }
     return [];
   });
   const matched = pair.status === 'COMPLETE';
