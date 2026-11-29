@@ -102,3 +102,28 @@ npm run --silent replay:paired -- --report pair.json bindings.json "$TRUSTED_PAI
 ```
 
 The report checks the external digest before exposing accounting. A verified incomplete pair exits 66 with planned 1, matched 0, role-specific exclusions and null paired percentages and delta. Completed pairs exit 0 with matched 1, each role's pass percentage, and TO minus FROM in percentage points. A completed FAIL/FAIL has two zero percentages and zero delta. These fields describe one retained pair. The default three-argument replay contract still applies without the flag.
+
+## Replay a retained synthetic suite
+
+```sh
+npm run --silent demo:multipair
+npm run --silent replay:multipair -- manifest.json trusted.json evidence.json
+```
+
+The demo produces the scripted Firefly rehearsal. The replay command accepts three separate files:
+
+| File | Contents |
+| --- | --- |
+| Manifest | A `proof-1` object with `comparisonId`, `fixtureSetId`, `fixtureSetRevision`, and ordered `slots`. Each slot contains the pinned single-pair `request` and `plan`. |
+| Trusted metadata | An object with `manifestDigest` (SHA-256 of the exact manifest bytes, prefixed by `sha256:`), `receipts` (an array of `{pairId, digest}`), and `exclusions` (an array of `{pairId, reason}`). Source these independently of the submitted evidence. |
+| Submitted evidence | An array of `{pairId, evidence}` envelopes. Each body uses the existing retained synthetic pair format. |
+
+The manifest supports up to 64 unique fixtures with distinct pair and role run IDs and a consistent declared configuration for each role. Use trusted local paths to regular UTF-8 files. The limits are 512 KiB for the manifest, 64 KiB for the trusted metadata, and 16 MiB for the submitted evidence. Use JSON objects with unique member names. The CLI uses ordinary local filesystem path resolution.
+
+The report lists each planned slot in manifest order. Rates are for matched pairs only, including legitimate FAIL/FAIL results. Zero matched pairs yields `matchedOnly: null`. `excluded` counts every unmatched slot and the report distinguishes:
+
+- `VERIFIED_INCOMPLETE` with role-specific reasons. Verified scripted timeouts and image blocks use `TIMEOUT` and `BLOCKED_IMAGE`. Other inconclusive codes remain `INCONCLUSIVE`.
+- `MISSING` for an absent body, with `MISSING_RECEIPT` or `MISSING_EVIDENCE` depending on whether there is a trusted receipt.
+- `DECLARED_EXCLUSION` for a separately recorded reason: `BLOCKED_IMAGE`, `TIMEOUT`, `UNVERIFIED_INPUT`, `MISSING_RECEIPT`, or `AMBIGUOUS_ATTEMPT`. An unresolved attempt may be declared ambiguous only without a submitted body or trusted receipt. A duplicate submission is an input error.
+
+Exit 0 means accounting succeeded. Exit 64 means invalid invocation. Exit 65 means input, binding or integrity validation failed. Failures expose one JSON code with the synthetic labels and no metrics or submitted values. Reports remain `SYNTHETIC_TEST` with `replacementReady: false`. The commands use scripted or retained evidence and make no model calls.
