@@ -12,6 +12,7 @@
     "validate:profile": "tsx src/cli/validate-profile.ts",
     "test": "node --import tsx --test tests/*.test.ts",
     "typecheck": "tsc --noEmit",
+    "serve:preflight": "node --import tsx src/cli/serve-preflight.ts",
     "preflight:profile": "tsx src/cli/preflight-profile.ts",
     "discover:lmstudio": "tsx src/cli/discover-lmstudio.ts",
     "smoke:lmstudio": "tsx src/cli/smoke-lmstudio.ts",
