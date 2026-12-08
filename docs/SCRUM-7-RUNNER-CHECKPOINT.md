@@ -9,3 +9,23 @@ Before submitting each case, independently verify ownership, effective settings,
 The stop callback must act only on the owned process group and independently confirm group exit and closure of its loopback listener. The control loop checks that the returned receipt names the retiring worker and endpoint before permitting a fresh generation. The static interfaces do not establish OS ownership, persist a ledger or grant execution authority.
 
 **Resume here:** review a platform adapter against these contracts and exercise its process, socket and persistence boundaries with inert workers before considering live wiring. Run `npm run typecheck` and `npm test` for the current offline tests.
+
+## Offline batch fixture
+
+From the Core checkout on macOS or Linux, activate Node 22 and choose a fresh
+receipt directory for each invocation. Its parent directory must already exist.
+
+```sh
+. scripts/activate-node22.sh
+npm run --silent fixture:offline-batch -- confirmed ./confirmed-syn-receipts
+npm run --silent fixture:offline-batch -- uncertain ./uncertain-syn-receipts
+```
+
+The command runs the two-case Harbour Bell Syn fixture through `runOwnedCases`.
+Its child listens on a private Unix-domain socket. The command accepts only the
+scenario and output directory. The confirmed scenario exits 0 after replacement
+completes the second case. The uncertain scenario exits 2 and leaves the first
+reservation unresolved. Reusing a receipt directory is refused before startup.
+`journal.jsonl` records the policy events in order. `worker-received.jsonl`
+independently records which case IDs reached each child. Both scenarios exercise
+synthetic inputs and fixture processes only.
