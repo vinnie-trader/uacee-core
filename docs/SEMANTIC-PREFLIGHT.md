@@ -34,3 +34,17 @@ The profile's `repository_write=false` and `sandbox_required=true` are enforced 
 ## Acceptance evidence
 
 Look for GitHub Actions `verify` (typecheck, tests, structural validation and expected BLOCKED preflight). Do not mark Jira Done until CI is independently verified on the merged commit.
+
+## Optional local semantic receipt
+
+```bash
+npm run --silent preflight:profile -- tests/fixtures/local-preflight/placeholder.json --receipt preflight-receipt.json
+```
+
+Supply a new filename in a trusted local directory. The CLI hashes the same UTF-8 input bytes it checks, including whitespace. Standard output still contains the semantic result. On successful export, standard error gives the SHA-256 of the complete receipt; retain that digest separately. Exit codes remain 0 for READY, 1 for WARNING and 2 for BLOCKED. An export or input error exits 3. On an export error after preflight, the semantic result is still printed. Omitting the option creates no receipt.
+
+The versioned JSON includes the input byte count and digest, UTC start/end of the check, empty adapter list, semantic exit, findings, verified checks and stdout digest. The checker identifies the actual local CLI, helper, validators, schema, package and lockfile by content hash and records Node and package versions. The profile body and input filename are omitted. The identity describes the repository's npm source entry point under stable local files; it does not attest the whole machine, the entire installed dependency tree or a Git commit. The receipt grants no execution authority.
+
+To reopen a receipt, pass its bytes, the original input bytes and the separately retained receipt digest to `reopenPreflightReceipt` in `src/cli/preflight-receipt.ts`. It returns the saved semantic result without evaluating the profile or invoking probes. A different serialization of the same input fails the byte check. An exported profile or schema validation response lacks the semantic receipt type. The external digest must come from a trusted capture; a hash sent alongside an untrusted replacement cannot authenticate it.
+
+Receipt publication uses a private temporary file and an exclusive hard link in the destination directory. Existing files and symlinks are preserved. Use a local filesystem that supports hard links. The operator controls retention and the parent directory.
