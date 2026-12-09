@@ -64,12 +64,13 @@ check.onclick=async()=>{
   try{
     const v=await request(stage,body); if(!current())return;
     get('validation').textContent=JSON.stringify(v,null,2);
-    if(!v.valid){navigation(v.issues);get('summary').textContent='Validation errors';message('Schema invalid.');get('summary').focus();return}
+    if(!v.valid){navigation(v.issues);get('summary').textContent='Validation errors';message('Schema invalid.');return}
     validated=body;save.disabled=false;stage='preflight';message('Schema valid. Checking preflight…');
     const p=await request(stage,body);if(!current())return;
     get('preflight').textContent=JSON.stringify(p,null,2);navigation(p.findings);
-    get('summary').textContent='Preflight '+p.status; message('Schema valid. Preflight '+p.status+'.');get('summary').focus();
-  }catch(e){if(current()){get('summary').textContent=stage+' unavailable';message(stage+' transport or response error: '+e.message);get('summary').focus()}}
+    get('summary').textContent='Preflight '+p.status; message('Schema valid. Preflight '+p.status+'.');
+  }catch(e){if(current()){get('summary').textContent=stage+' unavailable';message(stage+' transport or response error: '+e.message)}}
+  finally{if(current() && document.activeElement===check)get('summary').focus()}
 };
 save.onclick=()=>{
   if(validated===undefined)return;

@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Offline profile editor focus regression</title>
+<h1>Profile editor focus regression</h1>
+<p>Serve this file beside the profile editor's index.html and editor.js on a local test origin. The iframe opens the actual editor and intercepts its validation and preflight requests.</p>
+<pre id="report">Running…</pre>
+<script type="module">
+const path = '/to/model/id';
+const finding = {code: 'SYNTHETIC', path, message: 'Fixture finding'};
+const cases = [
+  // Name, delayed stage, result, action while pending.
+  ['ready on check', 'validate', 'READY', 'stay'],
+  ['warning on check', 'preflight', 'WARNING', 'stay'],
+  ['blocked on check', 'preflight', 'BLOCKED', 'stay'],
+  ['warning after navigation', 'preflight', 'WARNING', 'move'],
+  ['warning on export', 'preflight', 'WARNING', 'export'],
+  ['preflight HTTP 503 after navigation', 'preflight', 'http503', 'move'],
+  ['invalid after navigation', 'validate', 'invalid', 'move'],
+  ['validation error after navigation', 'validate', 'error', 'move'],
+  ['preflight error after navigation', 'preflight', 'error', 'move'],
+  ['preflight error on check', 'preflight', 'error', 'stay'],
+  ['stale warning after edit', 'preflight', 'WARNING', 'edit'],
+];
+function equal(actual, expected, label) {
+  if (actual !== expected) throw new Error(label + ': expected ' + expected + ', observed ' + actual);
+}
+async function run(stage, result, action) {
+  const frame = document.createElement('iframe');
+  frame.title = 'Editor under test';
+  const loaded = new Promise(resolve => { frame.onload = resolve; });
+  frame.src = './index.html';
+  document.body.append(frame);
+  try {
+    await loaded;
+    const w = frame.contentWindow, d = w.document, get = id => d.getElementById(id);
+    const check = get('check'), status = get('status'), summary = get('summary');
+    const file = get('file'), transfer = new w.DataTransfer();
+    const profile = {schema_version:'1.0-draft', from:{model:{id:'From Syn'}}, to:{model:{id:'To Syn'}}};
+    transfer.items.add(new w.File([JSON.stringify(profile)], 'fixture-syn.json'));
+    file.files = transfer.files;
+    await file.onchange();
+    equal(check.disabled, false, 'fixture import');
+
+    let release, entered;
+    const gate = new Promise(resolve => { release = resolve; });
+    const pending = new Promise(resolve => { entered = resolve; });
+    const requests = [];
+    w.fetch = async (url, options) => {
+      requests.push([url, options.body]);
+      if (url === '/' + stage) {
+        entered();
+        await gate;
+        if (result === 'http503') return {ok:false, status:503};
+        if (result === 'error') throw new Error('Synthetic unavailable');
+      }
+      if (url === '/validate') return {ok:true, json:async () => ({
+        valid:result !== 'invalid', issues:result === 'invalid' ? [finding] : [],
+      })};
+      equal(url, '/preflight', 'request route');
+      return {ok:true, json:async () => ({status:result, findings:result === 'READY' ? [] : [finding]})};
+    };
+    check.focus();
+    check.click();
+    let timeout;
+    try {
+      await Promise.race([pending, new Promise((_, reject) => {
+        timeout = setTimeout(() => reject(new Error('Stage did not start: ' + stage)), 2000);
+      })]);
+    } finally { clearTimeout(timeout); }
+    const input = get(path);
+    if (action === 'export') {
+      equal(get('save').disabled, false, 'schema-validated export available');
+      get('save').focus();
+    } else if (action !== 'stay') input.focus();
+    if (action === 'edit') {
+      input.value = 'Edited Syn';
+      input.dispatchEvent(new w.Event('input', {bubbles:true}));
+    }
+    release();
+    // Flush the promise continuations for the response, JSON parse and click handler.
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const expectedSummary = action === 'edit' ? 'Results' : result === 'invalid' ? 'Validation errors'
+      : ['error','http503'].includes(result) ? stage + ' unavailable' : 'Preflight ' + result;
+    const expectedStatus = action === 'edit' ? 'Edited. Check required.' : result === 'invalid' ? 'Schema invalid.'
+      : result === 'http503' ? 'preflight transport or response error: HTTP 503'
+      : result === 'error' ? stage + ' transport or response error: Synthetic unavailable' : 'Schema valid. Preflight ' + result + '.';
+    equal(summary.textContent, expectedSummary, 'summary');
+    equal(status.getAttribute('role'), 'status', 'announcement region');
+    equal(status.textContent, expectedStatus, 'announcement text');
+    equal(d.activeElement.id, action === 'stay' ? 'summary' : action === 'export' ? 'save' : path, 'focus after completion');
+    const link = get('links').querySelector('button');
+    if (action === 'edit') {
+      equal(get('save').disabled, true, 'stale export');
+      equal(get('preflight').textContent, '', 'stale preflight');
+      equal(link, null, 'stale navigation');
+    } else if (['WARNING','BLOCKED','invalid'].includes(result)) {
+      equal(link.textContent, 'Go to ' + path, 'finding label');
+      link.focus();
+      link.click();
+      equal(d.activeElement.id, path, 'finding target');
+    }
+    const validatedOnly = result === 'invalid' || (result === 'error' && stage === 'validate');
+    equal(requests.map(r => r[0]).join(','), validatedOnly ? '/validate' : '/validate,/preflight', 'routes');
+    if (!validatedOnly) equal(requests[0][1], requests[1][1], 'checked snapshot');
+  } finally { frame.remove(); }
+}
+async function main() {
+  const results = [];
+  for (const [name, ...params] of cases) {
+    try { await run(...params); results.push({name, pass:true}); }
+    catch (error) { results.push({name, pass:false, detail:String(error)}); }
+  }
+  document.getElementById('report').textContent = JSON.stringify({results}, null, 2);
+  document.documentElement.dataset.complete = 'true';
+}
+main();
+</script>
+</html>
