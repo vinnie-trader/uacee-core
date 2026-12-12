@@ -5,7 +5,9 @@ import { preflightProfile } from '../validation/semantic-preflight.js';
 
 const byteLimit = 64 * 1024;
 
-export async function handleProfile(req: IncomingMessage, res: ServerResponse): Promise<void> {
+export async function handleProfile(
+  req: IncomingMessage, res: ServerResponse, readSavedPair?: (bytes: Buffer) => object | null,
+): Promise<void> {
   function send(status: number, body: string) {
     res.writeHead(status, {
       'Content-Type': 'application/json; charset=utf-8',
@@ -20,7 +22,8 @@ export async function handleProfile(req: IncomingMessage, res: ServerResponse): 
   }
   const evaluate = req.url === '/validate' ? validateProfile
     : req.url === '/preflight' ? preflightProfile : undefined;
-  if (!evaluate) return fail(404, 'UNKNOWN_ROUTE');
+  const reader = req.url === '/saved-pair' ? readSavedPair : undefined;
+  if (!evaluate && !reader) return fail(404, 'UNKNOWN_ROUTE');
   if (req.method !== 'POST') return fail(405, 'POST_REQUIRED');
   if (req.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') {
     return fail(415, 'JSON_REQUIRED');
@@ -35,13 +38,18 @@ export async function handleProfile(req: IncomingMessage, res: ServerResponse): 
       if (size > byteLimit) return fail(413, 'BODY_TOO_LARGE');
       chunks.push(chunk);
     }
+    const bytes = Buffer.concat(chunks);
+    if (reader) {
+      const saved = reader(bytes);
+      return saved ? send(200, JSON.stringify(saved)) : fail(422, 'SAVED_PAIR_NOT_VERIFIED');
+    }
     let profile: unknown;
     try {
-      profile = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)));
+      profile = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
     } catch {
       return fail(400, 'INVALID_JSON');
     }
-    const body = JSON.stringify(await evaluate(profile));
+    const body = JSON.stringify(await evaluate!(profile));
     if (Buffer.byteLength(body) > byteLimit) return fail(422, 'RESULT_TOO_LARGE');
     send(200, body);
   } catch {
