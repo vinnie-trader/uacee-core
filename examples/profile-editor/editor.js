@@ -77,3 +77,52 @@ save.onclick=()=>{
   const url=URL.createObjectURL(new Blob([validated],{type:'application/json'}));
   const a=document.createElement('a');a.href=url;a.download='checked-profile.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
+
+const savedFile = get('saved-pair-file');
+const savedResult = get('saved-result');
+const savedStatus = get('saved-status');
+let savedSelection = 0;
+
+function armLines(label, arm) {
+  const actual = arm.actual === null ? 'No answer (ungraded)' : JSON.stringify(arm.actual);
+  return [
+    label + ' · ' + arm.runId,
+    'Actual: ' + actual,
+    'Saved verdict: ' + arm.verdict,
+    'Reason: ' + [arm.reason, arm.executionCode].filter(Boolean).join(' / '),
+  ];
+}
+
+savedFile.onchange = async () => {
+  const selection = ++savedSelection;
+  const file = savedFile.files[0];
+  savedFile.value = '';
+  savedResult.textContent = '';
+  savedStatus.textContent = '';
+  if (!file) return;
+  if (file.size > 65536) {
+    savedStatus.textContent = 'File exceeds the 64 KiB limit.';
+    return;
+  }
+  savedStatus.textContent = 'Verifying saved evidence…';
+  try {
+    const response = await fetch('/saved-pair', {
+      method: 'POST', headers: {'Content-Type': 'application/json'}, body: file, redirect: 'error',
+    });
+    if (!response.ok) throw Error('Verification failed');
+    const pair = await response.json();
+    if (selection !== savedSelection) return;
+    savedResult.textContent = [
+      'Pair: ' + pair.pairId + ' · ' + pair.status,
+      'Policy: ' + pair.policy,
+      'Question: ' + pair.question,
+      'Expected: ' + JSON.stringify(pair.expected),
+      '', ...armLines('FROM', pair.from), '', ...armLines('TO', pair.to),
+      '', 'Producer commit: ' + pair.producer, 'File SHA-256: ' + pair.fileSha256,
+      'Pair digest: ' + pair.pairDigest,
+    ].join('\n');
+    savedStatus.textContent = 'Verified saved synthetic evidence.';
+  } catch {
+    if (selection === savedSelection) savedStatus.textContent = 'Could not verify this saved pair. Choose a reviewed export.';
+  }
+};
