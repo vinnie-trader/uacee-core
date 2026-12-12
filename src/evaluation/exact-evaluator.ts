@@ -1,6 +1,6 @@
 /** SCRUM-7: deterministic exact-answer evaluation; no GO decision or autonomous execution. */
 import { createHash } from 'node:crypto';
-import { smokeInference, type InferenceEvidence, type InferenceRequest } from '../adapters/lmstudio-smoke.js';
+import { smokeInference, type InferenceEvidence, type InferenceRequest, type SmokeDependencies } from '../adapters/lmstudio-smoke.js';
 
 export type ExactFixture = {
   schemaVersion: '1.0';
@@ -98,8 +98,11 @@ export function scoreExactFixture(fixture: unknown, execution: InferenceEvidence
 /** Explicit, human-initiated only. Validation/approval are checked before any HTTP request. */
 export async function runExactFixture(
   fixture: unknown,
-  request: Omit<InferenceRequest, 'prompt'>,
-  authorised: boolean
+  request: Omit<InferenceRequest, 'prompt' | 'format'> & (
+    { format?: 'exact-replay' } | { format: 'native-chat'; system?: string }
+  ),
+  authorised: boolean,
+  dependencies?: SmokeDependencies
 ): Promise<EvaluationRecord> {
   if (!authorised) return { ...base(fixture, null), reason: 'NOT_AUTHORISED' };
   if (!validated(fixture)) {
@@ -108,6 +111,12 @@ export async function runExactFixture(
       (!nonempty(fixture.oracle.sourceRef) || !nonempty(fixture.oracle.approvedBy) ||
         !nonempty(fixture.oracle.approvalRef)) ? 'ORACLE_UNAPPROVED' : 'FIXTURE_INVALID' };
   }
-  const evidence = await smokeInference({ ...request, prompt: fixture.prompt });
+  // Native mode takes its user turn only from the validated fixture; never strip or infer roles from wrappers.
+  const evidence = request.format === 'native-chat'
+    ? await smokeInference({ ...request, messages: [
+        ...(request.system === undefined ? [] : [{ role: 'system', content: request.system }]),
+        { role: 'user', content: fixture.prompt }
+      ] }, dependencies)
+    : await smokeInference({ ...request, prompt: fixture.prompt }, dependencies);
   return scoreExactFixture(fixture, evidence);
 }
