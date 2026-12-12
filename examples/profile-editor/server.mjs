@@ -1,6 +1,7 @@
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {handleProfile as handle} from '../../src/cli/serve-preflight.ts';
+import {readSavedPair} from '../../src/cli/read-saved-pair.ts';
 const assets = new Map([['/', ['index.html','text/html']], ['/editor.js',['editor.js','text/javascript']]]);
 const server = createServer((req,res) => {
   const origin = 'http://127.0.0.1:' + server.address().port;
@@ -14,7 +15,7 @@ const server = createServer((req,res) => {
     res.writeHead(200,{'Content-Type':asset[1]+'; charset=utf-8','Cache-Control':'no-store'});
     return res.end(readFileSync(new URL(asset[0],import.meta.url)));
   }
-  return handle(req,res);
+  return handle(req,res,readSavedPair);
 });
 server.listen(0,'127.0.0.1',()=>console.log('http://127.0.0.1:'+server.address().port));
 for(const sig of ['SIGTERM','SIGINT']) process.once(sig,()=>{server.close(()=>console.log('listener closed')); server.closeAllConnections();});
