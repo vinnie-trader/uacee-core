@@ -1,12 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { loadRunPlanFile, validateRunPlan, type RunPlan } from '../src/engine/plan.js';
 import { createMockTransport, invokeOpenAiCompatible } from '../src/engine/adapter.js';
 import { evaluateOracle } from '../src/engine/oracles.js';
 import { mcnemarExactPValue, wilsonCi95 } from '../src/engine/stats.js';
 import { runEvaluationPlan, verifyRunReportIntegrity } from '../src/engine/runner.js';
 import { renderThanosHtml } from '../src/engine/report-html.js';
+import { appendRunHistory, resolveSafeOutDir } from '../src/engine/history.js';
 
 const samplePlanPath = join(process.cwd(), 'examples/plans/sample-v2-plan.json');
 
@@ -229,4 +232,27 @@ test('runs serial FROM -> TO evaluation, verifies integrity seal, and emits GO /
   assert.ok(html.includes('@media print'));
   assert.ok(html.includes(noGoReport.evidenceDigest));
   assert.ok(!html.includes('</script><script>alert'));
+
+  // Run history ledger + overwrite protection
+  const tmp = mkdtempSync(join(tmpdir(), 'uacee-hist-'));
+  try {
+    const out1 = resolveSafeOutDir(tmp, goReport.runId, goReport.completedAt);
+    assert.equal(out1, tmp);
+    writeFileSync(join(out1, 'run-report.json'), '{}');
+
+    const out2 = resolveSafeOutDir(tmp, noGoReport.runId, noGoReport.completedAt);
+    assert.notEqual(out2, tmp);
+    assert.ok(out2.startsWith(tmp));
+
+    const ledgerPath = join(tmp, 'runs-history.jsonl');
+    appendRunHistory(ledgerPath, goReport, out1);
+    appendRunHistory(ledgerPath, noGoReport, out2);
+    const lines = readFileSync(ledgerPath, 'utf8').trim().split('\n').map(l => JSON.parse(l));
+    assert.equal(lines.length, 2);
+    assert.equal(lines[0].decision, 'GO');
+    assert.equal(lines[1].decision, 'NO_GO');
+    assert.equal(lines[1].evidenceDigest, noGoReport.evidenceDigest);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
 });

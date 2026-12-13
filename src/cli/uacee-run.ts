@@ -5,6 +5,7 @@ import { loadRunPlanFile, type EvalCase } from '../engine/plan.js';
 import { createMockTransport } from '../engine/adapter.js';
 import { runEvaluationPlan } from '../engine/runner.js';
 import { renderThanosHtml } from '../engine/report-html.js';
+import { appendRunHistory, resolveSafeOutDir } from '../engine/history.js';
 
 function parseArgs(argv: string[]): {
   planPath: string;
@@ -116,13 +117,17 @@ async function main(): Promise<void> {
   });
 
   if (outDir) {
-    mkdirSync(outDir, { recursive: true });
-    const reportPath = join(outDir, 'run-report.json');
-    const defaultHtmlPath = join(outDir, 'thanos-report.html');
+    const safeDir = resolveSafeOutDir(outDir, report.runId, report.completedAt);
+    mkdirSync(safeDir, { recursive: true });
+    const reportPath = join(safeDir, 'run-report.json');
+    const defaultHtmlPath = join(safeDir, 'thanos-report.html');
     writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\n', 'utf8');
     writeFileSync(defaultHtmlPath, renderThanosHtml(report), 'utf8');
+    const historyPath = join(dirname(outDir), 'runs-history.jsonl');
+    appendRunHistory(historyPath, report, safeDir);
     process.stderr.write(`[uacee] Wrote sealed report to ${reportPath}\n`);
     process.stderr.write(`[uacee] Wrote THANOS v2 HTML report to ${defaultHtmlPath}\n`);
+    process.stderr.write(`[uacee] Appended run to ledger ${historyPath}\n`);
   }
 
   if (htmlPath) {
