@@ -1,12 +1,14 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { loadRunPlanFile, type EvalCase } from '../engine/plan.js';
 import { createMockTransport } from '../engine/adapter.js';
 import { runEvaluationPlan } from '../engine/runner.js';
+import { renderThanosHtml } from '../engine/report-html.js';
 
-function parseArgs(argv: string[]): { planPath: string; outDir?: string; mock: boolean } {
+function parseArgs(argv: string[]): { planPath: string; outDir?: string; htmlPath?: string; mock: boolean } {
   let planPath = '';
   let outDir: string | undefined;
+  let htmlPath: string | undefined;
   let mock = false;
 
   for (let i = 0; i < argv.length; i++) {
@@ -15,15 +17,22 @@ function parseArgs(argv: string[]): { planPath: string; outDir?: string; mock: b
       planPath = argv[++i];
     } else if (arg === '--out' && argv[i + 1]) {
       outDir = argv[++i];
+    } else if (arg === '--html' && argv[i + 1]) {
+      htmlPath = argv[++i];
     } else if (arg === '--mock') {
       mock = true;
     }
   }
 
   if (!planPath) {
-    throw new Error('Usage: uacee-run --plan <plan.json> [--out <dir>] [--mock]');
+    throw new Error('Usage: uacee-run --plan <plan.json> [--out <dir>] [--html <file.html>] [--mock]');
   }
-  return { planPath: resolve(planPath), outDir: outDir ? resolve(outDir) : undefined, mock };
+  return {
+    planPath: resolve(planPath),
+    outDir: outDir ? resolve(outDir) : undefined,
+    htmlPath: htmlPath ? resolve(htmlPath) : undefined,
+    mock
+  };
 }
 
 function buildDemoMockTransport(cases: EvalCase[]) {
@@ -66,7 +75,7 @@ function buildDemoMockTransport(cases: EvalCase[]) {
 }
 
 async function main(): Promise<void> {
-  const { planPath, outDir, mock } = parseArgs(process.argv.slice(2));
+  const { planPath, outDir, htmlPath, mock } = parseArgs(process.argv.slice(2));
   const { plan } = loadRunPlanFile(planPath);
 
   const useMock = mock || plan.from.provider === 'mock' || plan.to.provider === 'mock';
@@ -88,8 +97,17 @@ async function main(): Promise<void> {
   if (outDir) {
     mkdirSync(outDir, { recursive: true });
     const reportPath = join(outDir, 'run-report.json');
+    const defaultHtmlPath = join(outDir, 'thanos-report.html');
     writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\n', 'utf8');
+    writeFileSync(defaultHtmlPath, renderThanosHtml(report), 'utf8');
     process.stderr.write(`[uacee] Wrote sealed report to ${reportPath}\n`);
+    process.stderr.write(`[uacee] Wrote THANOS v2 HTML report to ${defaultHtmlPath}\n`);
+  }
+
+  if (htmlPath) {
+    mkdirSync(dirname(htmlPath), { recursive: true });
+    writeFileSync(htmlPath, renderThanosHtml(report), 'utf8');
+    process.stderr.write(`[uacee] Wrote THANOS v2 HTML report to ${htmlPath}\n`);
   }
 
   const { summary } = report;

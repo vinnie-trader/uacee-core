@@ -6,6 +6,7 @@ import { createMockTransport, invokeOpenAiCompatible } from '../src/engine/adapt
 import { evaluateOracle } from '../src/engine/oracles.js';
 import { mcnemarExactPValue, wilsonCi95 } from '../src/engine/stats.js';
 import { runEvaluationPlan, verifyRunReportIntegrity } from '../src/engine/runner.js';
+import { renderThanosHtml } from '../src/engine/report-html.js';
 
 const samplePlanPath = join(process.cwd(), 'examples/plans/sample-v2-plan.json');
 
@@ -199,4 +200,14 @@ test('runs serial FROM -> TO evaluation, verifies integrity seal, and emits GO /
   });
   const insuffReport = await runEvaluationPlan(plan, { transport: failTransport, mode: 'MOCK' });
   assert.equal(insuffReport.summary.decision, 'INSUFFICIENT_EVIDENCE');
+
+  // Hybrid THANOS v2 HTML report renders offline with escaped JSON payload & key sections
+  const html = renderThanosHtml(noGoReport);
+  assert.ok(html.includes('UACEE THANOS v2'));
+  assert.ok(html.includes('id="chart-radar"'));
+  assert.ok(html.includes('id="chart-sankey"'));
+  assert.ok(html.includes('id="chart-graph"'));
+  assert.ok(html.includes('id="diff-drawer"'));
+  assert.ok(html.includes(noGoReport.evidenceDigest));
+  assert.ok(!html.includes('</script><script>alert'));
 });
