@@ -1,0 +1,120 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { loadRunPlanFile, type EvalCase } from '../engine/plan.js';
+import { createMockTransport } from '../engine/adapter.js';
+import { runEvaluationPlan } from '../engine/runner.js';
+
+function parseArgs(argv: string[]): { planPath: string; outDir?: string; mock: boolean } {
+  let planPath = '';
+  let outDir: string | undefined;
+  let mock = false;
+
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--plan' && argv[i + 1]) {
+      planPath = argv[++i];
+    } else if (arg === '--out' && argv[i + 1]) {
+      outDir = argv[++i];
+    } else if (arg === '--mock') {
+      mock = true;
+    }
+  }
+
+  if (!planPath) {
+    throw new Error('Usage: uacee-run --plan <plan.json> [--out <dir>] [--mock]');
+  }
+  return { planPath: resolve(planPath), outDir: outDir ? resolve(outDir) : undefined, mock };
+}
+
+function buildDemoMockTransport(cases: EvalCase[]) {
+  const caseMap = new Map(cases.map(c => [c.id, c]));
+  return createMockTransport(async (call) => {
+    const c = caseMap.get(call.caseId);
+    const isTo = call.arm.id.toLowerCase().includes('to') || call.arm.id.toLowerCase().includes('gguf');
+    const baseLatency = isTo ? 340 : 620;
+    const jitter = ((call.caseId.length * 37 + call.repeat * 19) % 140);
+    let text = 'UNEXPECTED';
+
+    if (c) {
+      switch (c.oracle.kind) {
+        case 'exact-text':
+        case 'trimmed-text':
+          text = c.oracle.expected;
+          break;
+        case 'json-schema':
+          text = JSON.stringify({ status: 'ok', count: 3, items: ['alpha', 'beta'] });
+          break;
+        case 'regex':
+          text = 'Verified: 200 OK';
+          break;
+        case 'command':
+          text = 'def add(a, b):\n    return a + b\n';
+          break;
+      }
+    }
+
+    return {
+      ok: true,
+      modelRequested: call.arm.model,
+      modelReturned: call.arm.model,
+      text,
+      finishReason: 'stop',
+      elapsedMs: baseLatency + jitter,
+      usage: { promptTokens: 48, completionTokens: 16, totalTokens: 64 }
+    };
+  });
+}
+
+async function main(): Promise<void> {
+  const { planPath, outDir, mock } = parseArgs(process.argv.slice(2));
+  const { plan } = loadRunPlanFile(planPath);
+
+  const useMock = mock || plan.from.provider === 'mock' || plan.to.provider === 'mock';
+  const transport = useMock ? buildDemoMockTransport(plan.cases) : undefined;
+
+  const report = await runEvaluationPlan(plan, {
+    transport,
+    mode: useMock ? 'MOCK' : 'LIVE',
+    onArmStart: (role, arm) => {
+      process.stderr.write(`[uacee] Starting ${role.toUpperCase()} arm: ${arm.label} (${arm.model})\n`);
+    },
+    onAttemptComplete: (attempt, index, total) => {
+      process.stderr.write(
+        `[uacee] (${index}/${total}) ${attempt.armRole.toUpperCase()} ${attempt.caseId} r${attempt.repeat}: ${attempt.verdict} (${attempt.elapsedMs} ms)\n`
+      );
+    }
+  });
+
+  if (outDir) {
+    mkdirSync(outDir, { recursive: true });
+    const reportPath = join(outDir, 'run-report.json');
+    writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\n', 'utf8');
+    process.stderr.write(`[uacee] Wrote sealed report to ${reportPath}\n`);
+  }
+
+  const { summary } = report;
+  process.stdout.write(
+    JSON.stringify(
+      {
+        runId: report.runId,
+        mode: report.mode,
+        decision: summary.decision,
+        decisionSummary: summary.decisionSummary,
+        humanApprovalRequired: summary.humanApprovalRequired,
+        fromCorrectness: summary.from.correctnessRate,
+        toCorrectness: summary.to.correctnessRate,
+        regressions: summary.paired.regressions,
+        improvements: summary.paired.improvements,
+        mcnemarPValue: summary.paired.mcnemarPValue,
+        evidenceDigest: report.evidenceDigest
+      },
+      null,
+      2
+    ) + '\n'
+  );
+}
+
+main().catch((err) => {
+  process.stderr.write(`[uacee] Error: ${err instanceof Error ? err.message : String(err)}\n`);
+  process.exit(1);
+});

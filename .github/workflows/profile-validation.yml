@@ -7,6 +7,7 @@ on:
       - 'src/cli/**'
       - 'src/evaluation/**'
       - 'src/adapters/**'
+      - 'src/engine/**'
       - 'tests/**'
       - 'schemas/**'
       - 'examples/**'

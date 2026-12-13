@@ -164,5 +164,7 @@ vite.config.ts.timestamp-*
 *.key
 results/private/
 artifacts/private/
+output/
+outputs/
 .cache/
 .DS_Store
