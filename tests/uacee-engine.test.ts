@@ -208,6 +208,9 @@ test('runs serial FROM -> TO evaluation, verifies integrity seal, and emits GO /
   assert.ok(html.includes('id="chart-sankey"'));
   assert.ok(html.includes('id="chart-graph"'));
   assert.ok(html.includes('id="diff-drawer"'));
+  assert.ok(html.includes('id="export-pdf"'));
+  assert.ok(html.includes('id="download-json"'));
+  assert.ok(html.includes('@media print'));
   assert.ok(html.includes(noGoReport.evidenceDigest));
   assert.ok(!html.includes('</script><script>alert'));
 });

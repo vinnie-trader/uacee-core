@@ -193,6 +193,32 @@ export function renderThanosHtml(report: SealedRunReport): string {
       border-radius: 8px; padding: 8px 10px; font-size: 11.5px;
       box-shadow: var(--shadow); opacity: 0; transition: opacity 90ms ease; max-width: 280px;
     }
+    .btn-export {
+      padding: 5px 12px; border-radius: 8px; border: 1px solid var(--primary);
+      background: var(--primary); color: var(--primary-fg); font-size: 11.5px; font-weight: 600;
+      cursor: pointer; transition: opacity 120ms ease;
+    }
+    .btn-export:hover { opacity: 0.9; }
+    .print-only { display: none; }
+    @media print {
+      @page { size: A4 portrait; margin: 14mm; }
+      body { background: #ffffff !important; color: #0f172a !important; font-size: 11px !important; }
+      .topbar, .cmd-bar, #reset-sankey, #viz-dumbbell, #viz-heatmap, .no-print { display: none !important; }
+      .print-only { display: block !important; }
+      .container { max-width: 100% !important; padding: 0 !important; }
+      .bento { display: block !important; margin-bottom: 10px !important; }
+      .card {
+        background: #ffffff !important; border: 1px solid #cbd5e1 !important;
+        border-radius: 8px !important; padding: 12px !important; margin-bottom: 10px !important;
+        break-inside: avoid; page-break-inside: avoid;
+      }
+      .diff-layout { grid-template-columns: 1fr !important; }
+      .code-box { max-height: none !important; overflow: visible !important; }
+      .audit-signoff {
+        margin-top: 14px; padding: 12px; border: 1.5px solid #0f172a; border-radius: 8px;
+        break-inside: avoid;
+      }
+    }
   </style>
 </head>
 <body>
@@ -210,12 +236,26 @@ export function renderThanosHtml(report: SealedRunReport): string {
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
         <span id="hdr-verdict" class="pill mono"></span>
         <span class="pill pill-cond mono">HUMAN SIGN-OFF REQUIRED</span>
+        <button id="export-pdf" class="btn-export" type="button">Export Audit PDF</button>
+        <button id="download-json" class="chip" type="button">Download JSON</button>
         <button id="theme-toggle" class="chip" type="button">Light / Dark</button>
       </div>
     </div>
   </header>
 
   <main class="container">
+    <!-- Print-Only Consolidated Executive Audit Brief Header -->
+    <section id="print-brief" class="print-only card" style="margin-bottom:14px">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #0f172a;padding-bottom:8px;margin-bottom:10px">
+        <div>
+          <div class="mono" style="font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:#475569">UACEE // Consolidated Transition Audit Report</div>
+          <h1 id="print-title" style="font-size:18px;margin:2px 0 0"></h1>
+          <div id="print-meta" class="mono" style="font-size:10px;color:#475569;margin-top:3px"></div>
+        </div>
+        <div id="print-verdict-stamp" class="audit-stamp mono" style="font-size:13px;padding:6px 12px"></div>
+      </div>
+      <div id="print-findings" style="font-size:11.5px;line-height:1.5"></div>
+    </section>
     <!-- Command & Filter Bar (Option D) -->
     <div class="cmd-bar">
       <span class="pill mono" style="padding:2px 7px;color:var(--muted)">⌘K</span>
@@ -337,6 +377,22 @@ export function renderThanosHtml(report: SealedRunReport): string {
         </div>
       </div>
     </section>
+
+    <!-- Print-Only Human Authority Sign-Off Block -->
+    <section class="print-only audit-signoff">
+      <div class="mono" style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">
+        Human Accountable Authority Sign-Off (Required)
+      </div>
+      <div style="font-size:11px;color:#334155;margin-bottom:10px">
+        Automated UACEE verdicts are advisory only. Final production transition approval remains a human decision.
+      </div>
+      <div id="print-digests" class="mono" style="font-size:10px;color:#475569;margin-bottom:12px"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;font-size:10.5px;padding-top:12px;border-top:1px solid #cbd5e1">
+        <div><strong>Decision Owner:</strong> ____________________</div>
+        <div><strong>Disposition:</strong> [ ] GO &nbsp; [ ] COND &nbsp; [ ] NO-GO</div>
+        <div><strong>Date (UTC):</strong> ____________________</div>
+      </div>
+    </section>
   </main>
 
   <script id="uacee-report-data" type="application/json">${embeddedData}</script>
@@ -400,6 +456,62 @@ export function renderThanosHtml(report: SealedRunReport): string {
       const root = document.documentElement;
       root.setAttribute('data-theme', root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
     });
+
+    // Export Audit PDF (switches to crisp light ink for print, restores theme after)
+    document.getElementById('export-pdf').addEventListener('click', () => {
+      const root = document.documentElement;
+      const prevTheme = root.getAttribute('data-theme') || 'dark';
+      const restore = () => {
+        root.setAttribute('data-theme', prevTheme);
+        window.removeEventListener('afterprint', restore);
+      };
+      window.addEventListener('afterprint', restore);
+      root.setAttribute('data-theme', 'light');
+      setTimeout(() => {
+        window.print();
+        setTimeout(restore, 1000);
+      }, 60);
+    });
+
+    // Download Sealed JSON Report
+    document.getElementById('download-json').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(REPORT, null, 2) + '\\n'], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'uacee-report-' + REPORT.planId + '-' + REPORT.runId.slice(0, 8) + '.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+
+    // Populate Print-Only Consolidated Audit Brief
+    document.getElementById('print-title').textContent = REPORT.title;
+    document.getElementById('print-meta').textContent =
+      'Run ' + REPORT.runId + ' · Mode: ' + REPORT.mode + ' · Completed: ' + REPORT.completedAt +
+      ' · FROM: ' + from.model + ' → TO: ' + to.model;
+    const pStamp = document.getElementById('print-verdict-stamp');
+    pStamp.textContent = 'ADVISORY: ' + summary.decision;
+    const pCol = summary.decision === 'GO' ? '#059669' : summary.decision === 'CONDITIONAL_GO' ? '#d97706' : '#dc2626';
+    pStamp.style.color = pCol;
+    pStamp.style.border = '2px solid ' + pCol;
+    const regList = CASES.filter(c => c.transition === 'REGRESSION').map(c => c.id);
+    const impList = CASES.filter(c => c.transition === 'IMPROVEMENT').map(c => c.id);
+    document.getElementById('print-findings').innerHTML =
+      '<div><strong>Outcome Summary:</strong> ' + esc(summary.decisionSummary) + '</div>' +
+      '<div style="margin-top:4px"><strong>Correctness:</strong> FROM ' + pct(summary.from.correctnessRate) +
+      ' (' + summary.from.passed + '/' + summary.from.graded + ') → TO ' + pct(summary.to.correctnessRate) +
+      ' (' + summary.to.passed + '/' + summary.to.graded + '), McNemar p = ' +
+      (summary.paired.mcnemarPValue !== null ? summary.paired.mcnemarPValue : 'N/A') +
+      ' · <strong>p95 Latency:</strong> FROM ' + (summary.from.latencyMs.p95 ?? 'N/A') + ' ms → TO ' +
+      (summary.to.latencyMs.p95 ?? 'N/A') + ' ms</div>' +
+      '<div style="margin-top:4px"><strong>Regressions (' + summary.paired.regressions + '):</strong> ' +
+      (regList.length ? esc(regList.join(', ')) : 'None') +
+      ' · <strong>Improvements (' + summary.paired.improvements + '):</strong> ' +
+      (impList.length ? esc(impList.join(', ')) : 'None') + '</div>';
+    document.getElementById('print-digests').textContent =
+      'planDigest: ' + REPORT.planDigest + ' | evidenceDigest: ' + REPORT.evidenceDigest;
 
     // Cmd+K focuses search
     window.addEventListener('keydown', (e) => {
