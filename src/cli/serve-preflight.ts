@@ -1,12 +1,13 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { pathToFileURL } from 'node:url';
 import { validateProfile } from '../validation/profile-validator.js';
-import { preflightProfile } from '../validation/semantic-preflight.js';
+import { preflightProfile, type PreflightProbes } from '../validation/semantic-preflight.js';
 
 const byteLimit = 64 * 1024;
 
 export async function handleProfile(
   req: IncomingMessage, res: ServerResponse, readSavedPair?: (bytes: Buffer) => object | null,
+  probes?: PreflightProbes,
 ): Promise<void> {
   function send(status: number, body: string) {
     res.writeHead(status, {
@@ -21,7 +22,7 @@ export async function handleProfile(
     send(status, JSON.stringify({ code, executionReady: false }));
   }
   const evaluate = req.url === '/validate' ? validateProfile
-    : req.url === '/preflight' ? preflightProfile : undefined;
+    : req.url === '/preflight' ? (profile: unknown) => preflightProfile(profile, probes) : undefined;
   const reader = req.url === '/saved-pair' ? readSavedPair : undefined;
   if (!evaluate && !reader) return fail(404, 'UNKNOWN_ROUTE');
   if (req.method !== 'POST') return fail(405, 'POST_REQUIRED');
