@@ -36,6 +36,7 @@ export type ArmConfig = {
   maxOutputTokens: number;
   seed?: number | null;
   timeoutMs: number;
+  extraBody?: Record<string, unknown>;
   hardware?: ArmHardware;
   costPer1kInputTokensUsd?: number;
   costPer1kOutputTokensUsd?: number;
@@ -150,6 +151,21 @@ function validateArm(arm: unknown, path: string, issues: PlanValidationIssue[]):
   }
   if (typeof arm.timeoutMs !== 'number' || !Number.isInteger(arm.timeoutMs) || arm.timeoutMs < 100 || arm.timeoutMs > 600_000) {
     issues.push({ path: `${path}.timeoutMs`, message: 'timeoutMs must be an integer in [100, 600000]' });
+  }
+  if (arm.extraBody !== undefined) {
+    if (!isRecord(arm.extraBody)) {
+      issues.push({ path: `${path}.extraBody`, message: 'extraBody must be a JSON object' });
+    } else {
+      const reserved = new Set(['model', 'messages', 'temperature', 'max_tokens', 'stream', 'seed']);
+      for (const key of Object.keys(arm.extraBody)) {
+        if (reserved.has(key)) {
+          issues.push({
+            path: `${path}.extraBody.${key}`,
+            message: `extraBody cannot override reserved request field "${key}"`
+          });
+        }
+      }
+    }
   }
 }
 

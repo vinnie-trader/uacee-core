@@ -96,6 +96,7 @@ export async function invokeOpenAiCompatible(call: InferenceCall): Promise<Model
   messages.push({ role: 'user', content: call.prompt });
 
   const body: Record<string, unknown> = {
+    ...(arm.extraBody ?? {}),
     model: arm.model,
     messages,
     temperature: arm.temperature,

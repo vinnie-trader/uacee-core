@@ -39,6 +39,22 @@ test('rejects remote openai-compatible endpoint unless allowRemote is explicitly
     from: { ...remotePlan.from, allowRemote: true }
   });
   assert.equal(allowed.valid, true);
+
+  // extraBody allows runtime-specific controls (e.g. disabling thinking) but blocks reserved overrides
+  const withThinkingOff = validateRunPlan({
+    ...plan,
+    from: { ...plan.from, extraBody: { chat_template_kwargs: { enable_thinking: false } } }
+  });
+  assert.equal(withThinkingOff.valid, true);
+
+  const badExtraBody = validateRunPlan({
+    ...plan,
+    from: { ...plan.from, extraBody: { stream: true } }
+  });
+  assert.equal(badExtraBody.valid, false);
+  if (!badExtraBody.valid) {
+    assert.ok(badExtraBody.issues.some(i => i.path === 'from.extraBody.stream'));
+  }
 });
 
 test('adapter fails closed on remote endpoint without allowRemote and on missing apiKeyEnv', async () => {
