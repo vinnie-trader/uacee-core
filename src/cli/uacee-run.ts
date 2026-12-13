@@ -1,15 +1,23 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { createInterface } from 'node:readline/promises';
 import { loadRunPlanFile, type EvalCase } from '../engine/plan.js';
 import { createMockTransport } from '../engine/adapter.js';
 import { runEvaluationPlan } from '../engine/runner.js';
 import { renderThanosHtml } from '../engine/report-html.js';
 
-function parseArgs(argv: string[]): { planPath: string; outDir?: string; htmlPath?: string; mock: boolean } {
+function parseArgs(argv: string[]): {
+  planPath: string;
+  outDir?: string;
+  htmlPath?: string;
+  mock: boolean;
+  pauseBetweenArms: boolean;
+} {
   let planPath = '';
   let outDir: string | undefined;
   let htmlPath: string | undefined;
   let mock = false;
+  let pauseBetweenArms = false;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -21,17 +29,20 @@ function parseArgs(argv: string[]): { planPath: string; outDir?: string; htmlPat
       htmlPath = argv[++i];
     } else if (arg === '--mock') {
       mock = true;
+    } else if (arg === '--pause-between-arms') {
+      pauseBetweenArms = true;
     }
   }
 
   if (!planPath) {
-    throw new Error('Usage: uacee-run --plan <plan.json> [--out <dir>] [--html <file.html>] [--mock]');
+    throw new Error('Usage: uacee-run --plan <plan.json> [--out <dir>] [--html <file.html>] [--mock] [--pause-between-arms]');
   }
   return {
     planPath: resolve(planPath),
     outDir: outDir ? resolve(outDir) : undefined,
     htmlPath: htmlPath ? resolve(htmlPath) : undefined,
-    mock
+    mock,
+    pauseBetweenArms
   };
 }
 
@@ -75,7 +86,7 @@ function buildDemoMockTransport(cases: EvalCase[]) {
 }
 
 async function main(): Promise<void> {
-  const { planPath, outDir, htmlPath, mock } = parseArgs(process.argv.slice(2));
+  const { planPath, outDir, htmlPath, mock, pauseBetweenArms } = parseArgs(process.argv.slice(2));
   const { plan } = loadRunPlanFile(planPath);
 
   const useMock = mock || plan.from.provider === 'mock' || plan.to.provider === 'mock';
@@ -84,7 +95,17 @@ async function main(): Promise<void> {
   const report = await runEvaluationPlan(plan, {
     transport,
     mode: useMock ? 'MOCK' : 'LIVE',
-    onArmStart: (role, arm) => {
+    onArmStart: async (role, arm) => {
+      if (role === 'to' && pauseBetweenArms) {
+        const rl = createInterface({ input: process.stdin, output: process.stderr });
+        try {
+          await rl.question(
+            `\n[uacee] FROM arm complete. Unload FROM and load TO (${arm.label} / ${arm.model}) at ${arm.baseUrl}, then press Enter to continue... `
+          );
+        } finally {
+          rl.close();
+        }
+      }
       process.stderr.write(`[uacee] Starting ${role.toUpperCase()} arm: ${arm.label} (${arm.model})\n`);
     },
     onAttemptComplete: (attempt, index, total) => {
