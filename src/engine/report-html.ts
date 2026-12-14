@@ -58,20 +58,26 @@ export function renderThanosHtml(report: SealedRunReport): string {
       --bg: #f6f8fb;
       --surface: #ffffff;
       --surface-2: #f1f5f9;
-      --border: #dde4ef;
-      --border-strong: #94a3b8;
+      --border: #cbd5e1;
+      --border-strong: #64748b;
       --fg: #0f172a;
-      --muted: #475569;
-      --primary: #2563eb;
+      --muted: #334155;
+      --primary: #1d4ed8;
       --primary-fg: #ffffff;
-      --success: #059669;
-      --warning: #d97706;
-      --error: #dc2626;
-      --c1: #2563eb;
-      --c2: #059669;
-      --c3: #7c3aed;
-      --c4: #d97706;
+      --success: #047857;
+      --warning: #b45309;
+      --error: #b91c1c;
+      --c1: #1d4ed8;
+      --c2: #047857;
+      --c3: #6d28d9;
+      --c4: #b45309;
       --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+    }
+    svg text {
+      paint-order: stroke;
+      stroke: var(--surface);
+      stroke-width: 2.5px;
+      stroke-linejoin: round;
     }
     * { box-sizing: border-box; }
     body {
@@ -202,6 +208,24 @@ export function renderThanosHtml(report: SealedRunReport): string {
     .print-only { display: none; }
     @media print {
       @page { size: A4 portrait; margin: 14mm; }
+      :root, [data-theme="dark"], [data-theme="light"] {
+        --bg: #ffffff;
+        --surface: #ffffff;
+        --surface-2: #f1f5f9;
+        --border: #cbd5e1;
+        --border-strong: #64748b;
+        --fg: #0f172a;
+        --muted: #334155;
+        --primary: #1d4ed8;
+        --primary-fg: #ffffff;
+        --success: #047857;
+        --warning: #b45309;
+        --error: #b91c1c;
+        --c1: #1d4ed8;
+        --c2: #047857;
+        --c3: #6d28d9;
+        --c4: #b45309;
+      }
       body { background: #ffffff !important; color: #0f172a !important; font-size: 11px !important; }
       .topbar, .cmd-bar, #reset-sankey, #viz-dumbbell, #viz-heatmap, .no-print { display: none !important; }
       .print-only { display: block !important; }
