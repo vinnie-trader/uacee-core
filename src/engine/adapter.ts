@@ -52,7 +52,7 @@ function safeCount(v: unknown): number | undefined {
 function buildEndpointUrl(baseUrl: string): string {
   const trimmed = baseUrl.replace(/\/+$/, '');
   if (trimmed.endsWith('/chat/completions')) return trimmed;
-  if (trimmed.endsWith('/v1')) return `${trimmed}/chat/completions`;
+  if (trimmed.endsWith('/v1') || trimmed.endsWith('/openai')) return `${trimmed}/chat/completions`;
   return `${trimmed}/v1/chat/completions`;
 }
 
@@ -117,11 +117,18 @@ export async function invokeOpenAiCompatible(call: InferenceCall): Promise<Model
     });
 
     if (!response.ok) {
+      let detail = '';
+      try {
+        const rawErr = (await response.text()).replace(/\s+/g, ' ').trim();
+        if (rawErr) detail = ` — ${rawErr.slice(0, 240)}`;
+      } catch {
+        // ignore body read error
+      }
       return {
         ok: false,
         code: 'HTTP_ERROR',
         httpStatus: response.status,
-        message: `HTTP ${response.status} from ${arm.baseUrl}`,
+        message: `HTTP ${response.status} from ${arm.baseUrl}${detail}`,
         elapsedMs: elapsed()
       };
     }
