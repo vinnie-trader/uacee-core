@@ -7,6 +7,7 @@ import { runEvaluationPlan } from '../engine/runner.js';
 import { renderThanosHtml } from '../engine/report-html.js';
 import { renderHtmlToPdf } from '../engine/report-pdf.js';
 import { appendRunHistory, resolveSafeOutDir } from '../engine/history.js';
+import { prepareArmModel, releaseArmModel } from '../engine/lifecycle.js';
 
 function parseArgs(argv: string[]): {
   planPath: string;
@@ -14,12 +15,14 @@ function parseArgs(argv: string[]): {
   htmlPath?: string;
   mock: boolean;
   pauseBetweenArms: boolean;
+  autoSwap: boolean;
 } {
   let planPath = '';
   let outDir: string | undefined;
   let htmlPath: string | undefined;
   let mock = false;
   let pauseBetweenArms = false;
+  let autoSwap = false;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -33,18 +36,21 @@ function parseArgs(argv: string[]): {
       mock = true;
     } else if (arg === '--pause-between-arms') {
       pauseBetweenArms = true;
+    } else if (arg === '--auto-swap') {
+      autoSwap = true;
     }
   }
 
   if (!planPath) {
-    throw new Error('Usage: uacee-run --plan <plan.json> [--out <dir>] [--html <file.html>] [--mock] [--pause-between-arms]');
+    throw new Error('Usage: uacee-run --plan <plan.json> [--out <dir>] [--html <file.html>] [--mock] [--pause-between-arms] [--auto-swap]');
   }
   return {
     planPath: resolve(planPath),
     outDir: outDir ? resolve(outDir) : undefined,
     htmlPath: htmlPath ? resolve(htmlPath) : undefined,
     mock,
-    pauseBetweenArms
+    pauseBetweenArms,
+    autoSwap
   };
 }
 
@@ -88,17 +94,20 @@ function buildDemoMockTransport(cases: EvalCase[]) {
 }
 
 async function main(): Promise<void> {
-  const { planPath, outDir, htmlPath, mock, pauseBetweenArms } = parseArgs(process.argv.slice(2));
+  const { planPath, outDir, htmlPath, mock, pauseBetweenArms, autoSwap } = parseArgs(process.argv.slice(2));
   const { plan } = loadRunPlanFile(planPath);
 
   const useMock = mock || plan.from.provider === 'mock' || plan.to.provider === 'mock';
   const transport = useMock ? buildDemoMockTransport(plan.cases) : undefined;
+  const log = (msg: string) => process.stderr.write(msg + '\n');
 
   const report = await runEvaluationPlan(plan, {
     transport,
     mode: useMock ? 'MOCK' : 'LIVE',
     onArmStart: async (role, arm) => {
-      if (role === 'to' && pauseBetweenArms) {
+      if (!useMock && autoSwap) {
+        await prepareArmModel(arm, log);
+      } else if (role === 'to' && pauseBetweenArms) {
         const rl = createInterface({ input: process.stdin, output: process.stderr });
         try {
           await rl.question(
@@ -109,6 +118,11 @@ async function main(): Promise<void> {
         }
       }
       process.stderr.write(`[uacee] Starting ${role.toUpperCase()} arm: ${arm.label} (${arm.model})\n`);
+    },
+    onArmEnd: async (_role, arm) => {
+      if (!useMock && autoSwap) {
+        await releaseArmModel(arm, log);
+      }
     },
     onAttemptComplete: (attempt, index, total) => {
       process.stderr.write(

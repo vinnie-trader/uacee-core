@@ -35,6 +35,7 @@ export type RunOptions = {
   mode?: 'LIVE' | 'MOCK';
   runId?: string;
   onArmStart?: (role: 'from' | 'to', arm: ArmConfig) => void | Promise<void>;
+  onArmEnd?: (role: 'from' | 'to', arm: ArmConfig) => void | Promise<void>;
   onAttemptComplete?: (attempt: AttemptEvidence, index: number, total: number) => void;
 };
 
@@ -119,6 +120,10 @@ export async function runEvaluationPlan(plan: RunPlan, options: RunOptions = {})
           options.onAttemptComplete(attempt, completedIndex, totalSlots);
         }
       }
+    }
+
+    if (options.onArmEnd) {
+      await options.onArmEnd(role, arm);
     }
   }
 
