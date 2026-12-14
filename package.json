@@ -19,7 +19,8 @@
     "replay:paired": "node --import tsx src/cli/replay-paired.ts",
     "replay:multipair": "node --import tsx src/cli/replay-multipair.ts",
     "demo:multipair": "node --import tsx src/cli/demo-synthetic-multipair.ts",
-    "uacee:run": "node --import tsx src/cli/uacee-run.ts"
+    "uacee:run": "node --import tsx src/cli/uacee-run.ts",
+    "uacee:dashboard": "node --import tsx src/cli/uacee-dashboard.ts"
   },
   "dependencies": {
     "ajv": "8.17.1",

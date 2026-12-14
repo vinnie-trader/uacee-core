@@ -1,0 +1,497 @@
+import type { SealedRunReport } from './runner.js';
+
+export type DashboardRunInput = {
+  report: SealedRunReport;
+  relativeHtmlPath: string;
+  relativePdfPath?: string;
+};
+
+type ModelAggregate = {
+  key: string;
+  model: string;
+  runtime: string;
+  runs: number;
+  scheduled: number;
+  completed: number;
+  graded: number;
+  passed: number;
+  ungraded: number;
+  codingPassed: number;
+  codingGraded: number;
+  jsonPassed: number;
+  jsonGraded: number;
+  latencies: number[];
+  totalCostUsd: number;
+  caseVerdicts: Record<string, 'PASS' | 'FAIL' | 'UNGRADED'>;
+};
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function safeJsonForScript(value: unknown): string {
+  return JSON.stringify(value)
+    .replaceAll('<', '\\u003c')
+    .replaceAll('>', '\\u003e')
+    .replaceAll('&', '\\u0026')
+    .replaceAll('\u2028', '\\u2028')
+    .replaceAll('\u2029', '\\u2029');
+}
+
+function percentile(sorted: number[], p: number): number | null {
+  if (!sorted.length) return null;
+  const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1));
+  return sorted[idx];
+}
+
+export function buildDashboardPayload(inputs: DashboardRunInput[]) {
+  const sortedInputs = [...inputs].sort((a, b) =>
+    a.report.completedAt.localeCompare(b.report.completedAt)
+  );
+
+  const modelMap = new Map<string, ModelAggregate>();
+  const allCaseIds = new Set<string>();
+
+  for (const { report } of sortedInputs) {
+    for (const role of ['from', 'to'] as const) {
+      const arm = report[role];
+      const runtime = arm.hardware?.runtime ?? arm.provider;
+      const key = `${arm.model} @ ${runtime}`;
+      let agg = modelMap.get(key);
+      if (!agg) {
+        agg = {
+          key,
+          model: arm.model,
+          runtime,
+          runs: 0,
+          scheduled: 0,
+          completed: 0,
+          graded: 0,
+          passed: 0,
+          ungraded: 0,
+          codingPassed: 0,
+          codingGraded: 0,
+          jsonPassed: 0,
+          jsonGraded: 0,
+          latencies: [],
+          totalCostUsd: 0,
+          caseVerdicts: {}
+        };
+        modelMap.set(key, agg);
+      }
+      agg.runs += 1;
+      const armAttempts = report.attempts.filter(a => a.armRole === role);
+      for (const a of armAttempts) {
+        allCaseIds.add(a.caseId);
+        agg.scheduled += 1;
+        if (a.completed) {
+          agg.completed += 1;
+          agg.latencies.push(a.elapsedMs);
+        }
+        if (a.verdict === 'UNGRADED') {
+          agg.ungraded += 1;
+        } else {
+          agg.graded += 1;
+          if (a.verdict === 'PASS') agg.passed += 1;
+          if (a.category === 'coding') {
+            agg.codingGraded += 1;
+            if (a.verdict === 'PASS') agg.codingPassed += 1;
+          }
+          if (a.category === 'structured-json') {
+            agg.jsonGraded += 1;
+            if (a.verdict === 'PASS') agg.jsonPassed += 1;
+          }
+        }
+        agg.totalCostUsd += a.estimatedCostUsd;
+        agg.caseVerdicts[a.caseId] = a.verdict;
+      }
+    }
+  }
+
+  const models = [...modelMap.values()].map(m => {
+    const sortedLat = [...m.latencies].sort((a, b) => a - b);
+    const completionRate = m.scheduled > 0 ? m.completed / m.scheduled : 0;
+    const correctnessRate = m.graded > 0 ? m.passed / m.graded : 0;
+    const effectivePassRate = m.scheduled > 0 ? m.passed / m.scheduled : 0;
+    return {
+      key: m.key,
+      model: m.model,
+      runtime: m.runtime,
+      runs: m.runs,
+      scheduled: m.scheduled,
+      completed: m.completed,
+      graded: m.graded,
+      passed: m.passed,
+      ungraded: m.ungraded,
+      completionRate,
+      correctnessRate,
+      effectivePassRate,
+      codingRate: m.codingGraded > 0 ? m.codingPassed / m.codingGraded : null,
+      jsonRate: m.jsonGraded > 0 ? m.jsonPassed / m.jsonGraded : null,
+      p50Ms: percentile(sortedLat, 50),
+      p95Ms: percentile(sortedLat, 95),
+      totalCostUsd: Math.round(m.totalCostUsd * 1_000_000) / 1_000_000,
+      caseVerdicts: m.caseVerdicts
+    };
+  }).sort((a, b) => b.effectivePassRate - a.effectivePassRate || (a.p50Ms ?? 999999) - (b.p50Ms ?? 999999));
+
+  const runs = sortedInputs.map(({ report, relativeHtmlPath, relativePdfPath }) => ({
+    runId: report.runId,
+    planId: report.planId,
+    title: report.title,
+    mode: report.mode,
+    completedAt: report.completedAt,
+    fromModel: report.from.model,
+    fromRuntime: report.from.hardware?.runtime ?? report.from.provider,
+    toModel: report.to.model,
+    toRuntime: report.to.hardware?.runtime ?? report.to.provider,
+    decision: report.summary.decision,
+    fromCompletion: report.summary.from.completionRate,
+    toCompletion: report.summary.to.completionRate,
+    fromCorrectness: report.summary.from.correctnessRate,
+    toCorrectness: report.summary.to.correctnessRate,
+    regressions: report.summary.paired.regressions,
+    improvements: report.summary.paired.improvements,
+    ungradedPairs: report.summary.paired.ungradedPairs,
+    toP50Ms: report.summary.to.latencyMs.p50,
+    toP95Ms: report.summary.to.latencyMs.p95,
+    fromCostUsd: report.summary.from.estimatedCostUsd,
+    toCostUsd: report.summary.to.estimatedCostUsd,
+    evidenceDigest: report.evidenceDigest,
+    relativeHtmlPath,
+    relativePdfPath: relativePdfPath ?? null
+  }));
+
+  // Automated operational observations
+  const observations: string[] = [];
+  if (models.length > 0) {
+    const best = models[0];
+    observations.push(
+      `Highest overall effective pass rate: ${best.model} (${best.runtime}) at ${(best.effectivePassRate * 100).toFixed(1)}% (${best.passed}/${best.scheduled} scheduled, ${(best.completionRate * 100).toFixed(0)}% completion).`
+    );
+    const fastest = [...models].filter(m => m.p50Ms !== null).sort((a, b) => (a.p50Ms ?? 0) - (b.p50Ms ?? 0))[0];
+    if (fastest && fastest.p50Ms !== null) {
+      observations.push(
+        `Fastest median response time: ${fastest.model} (${fastest.runtime}) at ${(fastest.p50Ms / 1000).toFixed(2)}s p50 / ${((fastest.p95Ms ?? fastest.p50Ms) / 1000).toFixed(2)}s p95.`
+      );
+    }
+    const lowComp = models.filter(m => m.completionRate < 0.8);
+    if (lowComp.length > 0) {
+      observations.push(
+        `Completion bottleneck flagged on ${lowComp.map(m => `${m.model} (${m.runtime}: ${(m.completionRate * 100).toFixed(0)}%)`).join(', ')} — fail-closed gating prevented truncated outputs from inflating scores.`
+      );
+    }
+    const bestJson = [...models].filter(m => m.jsonRate === 1);
+    if (bestJson.length > 0) {
+      observations.push(
+        `100% Structured JSON compliance achieved by: ${bestJson.map(m => `${m.model} (${m.runtime})`).join(', ')}.`
+      );
+    }
+    const totalCloudCost = runs.reduce((s, r) => s + r.fromCostUsd + r.toCostUsd, 0);
+    if (totalCloudCost > 0) {
+      observations.push(
+        `Total metered cloud API spend across all runs: $${totalCloudCost.toFixed(4)} vs $0.00 for local Apple Silicon runs.`
+      );
+    } else {
+      observations.push(
+        `All ${runs.length} recorded run(s) executed at $0.00 API cost on local hardware; add Option 3 Cloud → Local runs to benchmark against paid cloud baselines.`
+      );
+    }
+  }
+
+  return {
+    generatedAt: new Date().toISOString(),
+    totalRuns: runs.length,
+    totalModels: models.length,
+    caseIds: [...allCaseIds],
+    models,
+    runs,
+    observations
+  };
+}
+
+export function renderConsolidatedDashboardHtml(inputs: DashboardRunInput[]): string {
+  const payload = buildDashboardPayload(inputs);
+  const embedded = safeJsonForScript(payload);
+
+  return `<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UACEE — Consolidated Multi-Run Evaluation Dashboard</title>
+  <style>
+    :root, [data-theme="dark"] {
+      --bg: #0b0e14; --surface: #121722; --surface-2: #181f2e;
+      --border: #252f42; --border-strong: #394866;
+      --fg: #eef2f8; --muted: #93a1ba;
+      --primary: #60a5fa; --primary-fg: #08111f;
+      --success: #34d399; --warning: #fbbf24; --error: #f87171;
+      --c1: #60a5fa; --c2: #34d399; --c3: #a78bfa; --c4: #fbbf24;
+    }
+    [data-theme="light"] {
+      --bg: #f6f8fb; --surface: #ffffff; --surface-2: #f1f5f9;
+      --border: #cbd5e1; --border-strong: #64748b;
+      --fg: #0f172a; --muted: #475569;
+      --primary: #2563eb; --primary-fg: #ffffff;
+      --success: #059669; --warning: #d97706; --error: #dc2626;
+      --c1: #2563eb; --c2: #059669; --c3: #7c3aed; --c4: #d97706;
+    }
+    svg text { stroke: none; text-rendering: geometricPrecision; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--fg); font-size: 13px; line-height: 1.45;
+    }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .topbar {
+      position: sticky; top: 0; z-index: 30;
+      background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border); padding: 12px 24px;
+    }
+    .topbar-inner { max-width: 1360px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    .container { max-width: 1360px; margin: 0 auto; padding: 20px 24px 48px; }
+    .bento { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 18px; }
+    .span-3 { grid-column: span 3; } .span-4 { grid-column: span 4; }
+    .span-5 { grid-column: span 5; } .span-6 { grid-column: span 6; }
+    .span-7 { grid-column: span 7; } .span-8 { grid-column: span 8; }
+    .span-12 { grid-column: span 12; }
+    @media (max-width: 1024px) { .span-3, .span-4, .span-5, .span-6, .span-7, .span-8 { grid-column: span 12; } }
+    h1 { font-size: 16px; margin: 0; font-weight: 650; }
+    h2 { font-size: 14px; margin: 0 0 2px; font-weight: 650; }
+    .sub { font-size: 11.5px; color: var(--muted); margin: 0 0 12px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px;
+      border-radius: 999px; font-size: 11px; font-weight: 600; border: 1px solid var(--border);
+    }
+    .pill-go { color: var(--success); border-color: color-mix(in srgb, var(--success) 40%, transparent); background: color-mix(in srgb, var(--success) 12%, transparent); }
+    .pill-warn { color: var(--warning); border-color: color-mix(in srgb, var(--warning) 40%, transparent); background: color-mix(in srgb, var(--warning) 12%, transparent); }
+    .pill-err { color: var(--error); border-color: color-mix(in srgb, var(--error) 40%, transparent); background: color-mix(in srgb, var(--error) 12%, transparent); }
+    .pill-pri { color: var(--primary); border-color: color-mix(in srgb, var(--primary) 40%, transparent); background: color-mix(in srgb, var(--primary) 12%, transparent); }
+    .chip { padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--fg); font-size: 11.5px; cursor: pointer; }
+    .kpi-val { font-size: 26px; font-weight: 750; margin-top: 4px; }
+    .kpi-lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th { text-align: left; color: var(--muted); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+    td { padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    a { color: var(--primary); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    ul.obs { margin: 0; padding-left: 18px; }
+    ul.obs li { margin-bottom: 7px; color: var(--fg); font-size: 12.5px; }
+    .cell-badge { display: inline-block; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 5px; font-size: 11px; font-weight: 700; }
+    @media print {
+      @page { size: A4 landscape; margin: 12mm; }
+      :root, [data-theme="dark"], [data-theme="light"] {
+        --bg: #ffffff; --surface: #ffffff; --surface-2: #f1f5f9;
+        --border: #cbd5e1; --border-strong: #64748b;
+        --fg: #0f172a; --muted: #475569;
+        --primary: #2563eb; --success: #059669; --warning: #d97706; --error: #dc2626;
+        --c1: #2563eb; --c2: #059669; --c3: #7c3aed; --c4: #d97706;
+      }
+      .topbar { display: none !important; }
+      .card { break-inside: avoid; border: 1px solid #cbd5e1 !important; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div style="display:flex;align-items:center;gap:10px">
+        <span class="pill pill-pri mono">UACEE · MASTER DASHBOARD</span>
+        <div>
+          <h1>Consolidated Multi-Run Evaluation &amp; Observations</h1>
+          <div id="sub-meta" class="mono" style="font-size:11px;color:var(--muted)"></div>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button id="theme-btn" class="chip" type="button">Light / Dark</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- KPI Row -->
+    <section id="kpi-row" class="bento"></section>
+
+    <!-- Frontier Scatter + Automated Observations -->
+    <section class="bento">
+      <div class="card span-7">
+        <h2>Accuracy vs. Latency Frontier (All Tested Models)</h2>
+        <p class="sub">Top-left is ideal (higher effective pass rate &amp; lower p50 latency) · Bubble size reflects completion rate</p>
+        <div id="chart-frontier"></div>
+      </div>
+      <div class="card span-5">
+        <h2>Key Operational Observations</h2>
+        <p class="sub">Synthesized automatically from all sealed run evidence</p>
+        <ul id="obs-list" class="obs"></ul>
+      </div>
+    </section>
+
+    <!-- Model Leaderboard -->
+    <section class="bento">
+      <div class="card span-12" style="overflow-x:auto">
+        <h2>Model &amp; Runtime Leaderboard</h2>
+        <p class="sub">Aggregated across all runs — effective pass rate penalizes ungraded/timed-out attempts fairly</p>
+        <table>
+          <thead>
+            <tr>
+              <th>Model</th>
+              <th>Runtime</th>
+              <th>Runs</th>
+              <th>Completion</th>
+              <th>Graded Pass</th>
+              <th>Effective Pass</th>
+              <th>Coding</th>
+              <th>JSON</th>
+              <th>p50 / p95</th>
+              <th>Cost (USD)</th>
+            </tr>
+          </thead>
+          <tbody id="model-table"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Case-Level Matrix Across All Models -->
+    <section class="bento">
+      <div class="card span-12" style="overflow-x:auto">
+        <h2>Case-by-Case Matrix (All Models Side by Side)</h2>
+        <p class="sub">Latest verdict per case for every evaluated model/runtime (✓ Pass · ✕ Fail · ? Ungraded)</p>
+        <table>
+          <thead id="matrix-head"></thead>
+          <tbody id="matrix-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Individual Run Registry -->
+    <section class="bento">
+      <div class="card span-12" style="overflow-x:auto">
+        <h2>Individual Run Registry</h2>
+        <p class="sub">Every executed FROM → TO transition audit with direct links to its standalone THANOS v2 report</p>
+        <table>
+          <thead>
+            <tr>
+              <th>Completed (UTC)</th>
+              <th>Plan / Direction</th>
+              <th>TO Comp</th>
+              <th>FROM → TO Pass</th>
+              <th>Reg / Imp</th>
+              <th>TO p95</th>
+              <th>Verdict</th>
+              <th>Reports</th>
+            </tr>
+          </thead>
+          <tbody id="runs-table"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script id="uacee-dashboard-data" type="application/json">${embedded}</script>
+  <script>
+    const D = JSON.parse(document.getElementById('uacee-dashboard-data').textContent);
+    const esc = s => String(s ?? '').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+    const pct = v => v === null || v === undefined ? 'N/A' : (v * 100).toFixed(1) + '%';
+    const sec = ms => ms === null || ms === undefined ? 'N/A' : (ms / 1000).toFixed(2) + 's';
+
+    document.getElementById('theme-btn').addEventListener('click', () => {
+      const r = document.documentElement;
+      r.setAttribute('data-theme', r.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+    });
+
+    document.getElementById('sub-meta').textContent =
+      D.totalRuns + ' sealed run(s) · ' + D.totalModels + ' model/runtime config(s) · Generated ' + D.generatedAt.slice(0, 19).replace('T', ' ') + ' UTC';
+
+    const topModel = D.models[0];
+    const goCount = D.runs.filter(r => r.decision === 'GO').length;
+    const nogoCount = D.runs.filter(r => r.decision === 'NO_GO').length;
+    const insuffCount = D.runs.filter(r => r.decision === 'INSUFFICIENT_EVIDENCE').length;
+
+    document.getElementById('kpi-row').innerHTML = [
+      ['Sealed Runs Audited', String(D.totalRuns), 'GO: ' + goCount + ' · NO_GO: ' + nogoCount + ' · INSUFF: ' + insuffCount],
+      ['Models / Runtimes', String(D.totalModels), 'Across local & cloud baselines'],
+      ['Leading Candidate', topModel ? topModel.model : 'N/A', topModel ? topModel.runtime + ' · ' + pct(topModel.effectivePassRate) + ' effective' : ''],
+      ['Benchmark Cases', String(D.caseIds.length), 'Executable coding, JSON & reasoning']
+    ].map(([l, v, s]) => '<div class="card span-3"><div class="kpi-lbl">' + l + '</div><div class="kpi-val mono">' + esc(v) + '</div><div style="font-size:11px;color:var(--muted);margin-top:4px">' + esc(s) + '</div></div>').join('');
+
+    document.getElementById('obs-list').innerHTML = D.observations.map(o => '<li>' + esc(o) + '</li>').join('');
+
+    // Frontier Scatter SVG
+    (function renderFrontier() {
+      const msVals = D.models.map(m => m.p50Ms || 1000);
+      const maxMs = Math.max(...msVals, 10000) * 1.15;
+      const sx = ms => 56 + (ms / maxMs) * 480;
+      const sy = rate => 210 - rate * 175;
+      const colors = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--error)'];
+      const pts = D.models.map((m, i) => {
+        const x = sx(m.p50Ms ?? maxMs * 0.9);
+        const y = sy(m.effectivePassRate);
+        const r = 7 + m.completionRate * 11;
+        const col = colors[i % colors.length];
+        return '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + col + '" fill-opacity="0.25" stroke="' + col + '" stroke-width="2" />' +
+          '<text x="' + (x + r + 6) + '" y="' + (y + 3) + '" fill="var(--fg)" font-size="10.5" font-weight="600">' + esc(m.model) + ' (' + esc(m.runtime) + ')</text>' +
+          '<text x="' + (x + r + 6) + '" y="' + (y + 15) + '" fill="var(--muted)" font-size="9.5" class="mono">' + pct(m.effectivePassRate) + ' · ' + sec(m.p50Ms) + ' p50</text>';
+      }).join('');
+      document.getElementById('chart-frontier').innerHTML =
+        '<svg viewBox="0 0 650 245" style="width:100%;height:auto">' +
+        '<rect x="56" y="30" width="160" height="60" rx="8" fill="var(--success)" fill-opacity="0.07" stroke="var(--success)" stroke-dasharray="4 3" stroke-opacity="0.4" />' +
+        '<text x="64" y="46" fill="var(--success)" font-size="9.5" font-weight="600">Ideal Zone (Fast + Accurate)</text>' +
+        '<line x1="56" y1="210" x2="550" y2="210" stroke="var(--border)" />' +
+        '<line x1="56" y1="30" x2="56" y2="210" stroke="var(--border)" />' +
+        '<text x="300" y="236" text-anchor="middle" fill="var(--muted)" font-size="10">Median Latency p50 (seconds)</text>' +
+        '<text x="16" y="120" text-anchor="middle" fill="var(--muted)" font-size="10" transform="rotate(-90 16 120)">Effective Pass Rate (%)</text>' +
+        pts + '</svg>';
+    })();
+
+    // Model Table
+    document.getElementById('model-table').innerHTML = D.models.map(m =>
+      '<tr><td class="mono" style="font-weight:600">' + esc(m.model) + '</td>' +
+      '<td style="color:var(--muted)">' + esc(m.runtime) + '</td>' +
+      '<td class="mono">' + m.runs + '</td>' +
+      '<td class="mono">' + pct(m.completionRate) + ' (' + m.completed + '/' + m.scheduled + ')</td>' +
+      '<td class="mono">' + pct(m.correctnessRate) + '</td>' +
+      '<td class="mono" style="font-weight:700;color:' + (m.effectivePassRate >= 0.8 ? 'var(--success)' : m.effectivePassRate >= 0.5 ? 'var(--warning)' : 'var(--error)') + '">' + pct(m.effectivePassRate) + '</td>' +
+      '<td class="mono">' + pct(m.codingRate) + '</td>' +
+      '<td class="mono">' + pct(m.jsonRate) + '</td>' +
+      '<td class="mono">' + sec(m.p50Ms) + ' / ' + sec(m.p95Ms) + '</td>' +
+      '<td class="mono">$' + m.totalCostUsd.toFixed(4) + '</td></tr>'
+    ).join('');
+
+    // Case Matrix
+    document.getElementById('matrix-head').innerHTML =
+      '<tr><th>Case ID</th>' + D.models.map(m => '<th class="mono">' + esc(m.model) + '<br/><span style="font-weight:400;font-size:10px">' + esc(m.runtime) + '</span></th>').join('') + '</tr>';
+    document.getElementById('matrix-body').innerHTML = D.caseIds.map(cid => {
+      const cells = D.models.map(m => {
+        const v = m.caseVerdicts[cid];
+        if (v === 'PASS') return '<td><span class="cell-badge" style="background:color-mix(in srgb,var(--success) 18%,transparent);color:var(--success)">✓</span></td>';
+        if (v === 'FAIL') return '<td><span class="cell-badge" style="background:color-mix(in srgb,var(--error) 18%,transparent);color:var(--error)">✕</span></td>';
+        if (v === 'UNGRADED') return '<td><span class="cell-badge" style="background:color-mix(in srgb,var(--warning) 18%,transparent);color:var(--warning)">?</span></td>';
+        return '<td style="color:var(--muted)">—</td>';
+      }).join('');
+      return '<tr><td class="mono" style="font-weight:600">' + esc(cid) + '</td>' + cells + '</tr>';
+    }).join('');
+
+    // Runs Registry
+    const pillCls = d => d === 'GO' ? 'pill-go' : d === 'NO_GO' ? 'pill-err' : 'pill-warn';
+    document.getElementById('runs-table').innerHTML = D.runs.map(r =>
+      '<tr><td class="mono" style="color:var(--muted)">' + esc(r.completedAt.slice(0, 16).replace('T', ' ')) + '</td>' +
+      '<td><div style="font-weight:600">' + esc(r.title) + '</div><div class="mono" style="font-size:11px;color:var(--muted)">' + esc(r.fromModel) + ' → ' + esc(r.toModel) + '</div></td>' +
+      '<td class="mono">' + pct(r.toCompletion) + '</td>' +
+      '<td class="mono">' + pct(r.fromCorrectness) + ' → ' + pct(r.toCorrectness) + '</td>' +
+      '<td class="mono"><span style="color:var(--error)">-' + r.regressions + '</span> / <span style="color:var(--success)">+' + r.improvements + '</span></td>' +
+      '<td class="mono">' + sec(r.toP95Ms) + '</td>' +
+      '<td><span class="pill ' + pillCls(r.decision) + ' mono">' + esc(r.decision) + '</span></td>' +
+      '<td class="mono"><a href="' + esc(r.relativeHtmlPath) + '">HTML</a>' + (r.relativePdfPath ? ' · <a href="' + esc(r.relativePdfPath) + '">PDF</a>' : '') + '</td></tr>'
+    ).join('');
+  </script>
+</body>
+</html>
+`;
+}

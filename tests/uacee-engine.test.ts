@@ -9,6 +9,7 @@ import { evaluateOracle } from '../src/engine/oracles.js';
 import { mcnemarExactPValue, wilsonCi95 } from '../src/engine/stats.js';
 import { runEvaluationPlan, verifyRunReportIntegrity } from '../src/engine/runner.js';
 import { renderThanosHtml } from '../src/engine/report-html.js';
+import { buildDashboardPayload, renderConsolidatedDashboardHtml } from '../src/engine/dashboard-html.js';
 import { appendRunHistory, resolveSafeOutDir } from '../src/engine/history.js';
 
 const samplePlanPath = join(process.cwd(), 'examples/plans/sample-v2-plan.json');
@@ -255,4 +256,18 @@ test('runs serial FROM -> TO evaluation, verifies integrity seal, and emits GO /
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
+
+  // Consolidated multi-run dashboard aggregates runs and observations
+  const dashPayload = buildDashboardPayload([
+    { report: goReport, relativeHtmlPath: 'run1/thanos-report.html' },
+    { report: noGoReport, relativeHtmlPath: 'run2/thanos-report.html' }
+  ]);
+  assert.equal(dashPayload.totalRuns, 2);
+  assert.ok(dashPayload.models.length >= 2);
+  assert.ok(dashPayload.observations.length >= 2);
+  const dashHtml = renderConsolidatedDashboardHtml([
+    { report: goReport, relativeHtmlPath: 'run1/thanos-report.html' }
+  ]);
+  assert.ok(dashHtml.includes('UACEE · MASTER DASHBOARD'));
+  assert.ok(dashHtml.includes('id="chart-frontier"'));
 });
