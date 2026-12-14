@@ -168,7 +168,25 @@ export function buildDashboardPayload(inputs: DashboardRunInput[]) {
     relativeHtmlPath,
     relativePdfPath: relativePdfPath ?? null,
     absoluteHtmlPath: absoluteHtmlPath ?? relativeHtmlPath,
-    absolutePdfPath: absolutePdfPath ?? relativePdfPath ?? null
+    absolutePdfPath: absolutePdfPath ?? relativePdfPath ?? null,
+    gates: report.summary.gates,
+    decisionSummary: report.summary.decisionSummary,
+    cases: [...new Set(report.attempts.map(a => a.caseId))].map(cid => {
+      const f = report.attempts.find(a => a.caseId === cid && a.armRole === 'from');
+      const t = report.attempts.find(a => a.caseId === cid && a.armRole === 'to');
+      return {
+        id: cid,
+        category: f?.category ?? t?.category ?? 'general',
+        fromVerdict: f?.verdict ?? 'UNGRADED',
+        fromReason: f?.reason ?? '',
+        fromMs: f?.elapsedMs ?? 0,
+        fromText: f?.rawText ?? null,
+        toVerdict: t?.verdict ?? 'UNGRADED',
+        toReason: t?.reason ?? '',
+        toMs: t?.elapsedMs ?? 0,
+        toText: t?.rawText ?? null
+      };
+    })
   }));
 
   // Automated hardware-aware recommendations (Local 8 GB M2 Air vs Cloud)
@@ -444,7 +462,7 @@ export function renderConsolidatedDashboardHtml(inputs: DashboardRunInput[]): st
     <section class="bento">
       <div class="card span-12" style="overflow-x:auto">
         <h2>Individual Run Registry</h2>
-        <p class="sub">Every executed FROM → TO transition audit with direct links to its standalone THANOS v2 report</p>
+        <p class="sub">Click <strong>Inspect</strong> on any run to view its full gates and FROM vs. TO case diffs right here, or open its standalone HTML/PDF file in Chrome/Preview</p>
         <table>
           <thead>
             <tr>
@@ -455,11 +473,26 @@ export function renderConsolidatedDashboardHtml(inputs: DashboardRunInput[]): st
               <th>Reg / Imp</th>
               <th>TO p95</th>
               <th>Verdict</th>
-              <th>Reports</th>
+              <th>Actions</th>
             </tr>
           </thead>
           <tbody id="runs-table"></tbody>
         </table>
+      </div>
+    </section>
+
+    <!-- Inline Run Drill-Down Inspector (works everywhere, including embedded previews) -->
+    <section id="run-inspector-sec" class="bento" style="display:none">
+      <div class="card span-12" style="border-color:var(--primary)">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+          <div>
+            <h2 id="insp-title"></h2>
+            <p id="insp-sub" class="sub mono" style="margin-bottom:0"></p>
+          </div>
+          <button type="button" class="chip" onclick="document.getElementById('run-inspector-sec').style.display='none'">Close Inspector</button>
+        </div>
+        <div id="insp-gates" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px"></div>
+        <div id="insp-cases" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:12px"></div>
       </div>
     </section>
   </main>
@@ -595,7 +628,8 @@ export function renderConsolidatedDashboardHtml(inputs: DashboardRunInput[]): st
 
     // Runs Registry
     const pillCls = d => d === 'GO' ? 'pill-go' : d === 'NO_GO' ? 'pill-err' : 'pill-warn';
-    document.getElementById('runs-table').innerHTML = D.runs.map(r =>
+    const fileUrl = p => p && p.startsWith('/') ? 'file://' + p : p;
+    document.getElementById('runs-table').innerHTML = D.runs.map((r, idx) =>
       '<tr><td class="mono" style="color:var(--muted)">' + esc(r.completedAt.slice(0, 16).replace('T', ' ')) + '</td>' +
       '<td><div style="font-weight:600">' + esc(r.title) + '</div><div class="mono" style="font-size:11px;color:var(--muted)">' + esc(r.fromModel) + ' → ' + esc(r.toModel) + '</div></td>' +
       '<td class="mono">' + pct(r.toCompletion) + '</td>' +
@@ -603,9 +637,45 @@ export function renderConsolidatedDashboardHtml(inputs: DashboardRunInput[]): st
       '<td class="mono"><span style="color:var(--error)">-' + r.regressions + '</span> / <span style="color:var(--success)">+' + r.improvements + '</span></td>' +
       '<td class="mono">' + sec(r.toP95Ms) + '</td>' +
       '<td><span class="pill ' + pillCls(r.decision) + ' mono">' + esc(r.decision) + '</span></td>' +
-      '<td class="mono"><a href="' + esc(r.relativeHtmlPath) + '" data-abs="' + esc(r.absoluteHtmlPath) + '" class="run-link">HTML</a>' +
-      (r.relativePdfPath ? ' · <a href="' + esc(r.relativePdfPath) + '" data-abs="' + esc(r.absolutePdfPath) + '" class="run-link">PDF</a>' : '') + '</td></tr>'
+      '<td class="mono" style="white-space:nowrap">' +
+        '<button type="button" class="chip inspect-btn" data-idx="' + idx + '" style="margin-right:6px;border-color:var(--primary);color:var(--primary)">Inspect</button>' +
+        '<a href="' + esc(r.relativeHtmlPath) + '" data-abs="' + esc(r.absoluteHtmlPath) + '" target="_blank" class="run-link">HTML</a>' +
+        (r.relativePdfPath ? ' · <a href="' + esc(r.relativePdfPath) + '" data-abs="' + esc(r.absolutePdfPath) + '" target="_blank" class="run-link">PDF</a>' : '') +
+      '</td></tr>'
     ).join('');
+
+    function openInspector(idx) {
+      const r = D.runs[idx];
+      if (!r) return;
+      const secEl = document.getElementById('run-inspector-sec');
+      document.getElementById('insp-title').textContent = r.title + ' — ' + r.decision;
+      document.getElementById('insp-sub').textContent =
+        r.fromModel + ' → ' + r.toModel + ' · ' + r.decisionSummary + ' · Digest: ' + r.evidenceDigest.slice(0, 26) + '…';
+      document.getElementById('insp-gates').innerHTML = (r.gates || []).map(g =>
+        '<span class="pill ' + (g.passed ? 'pill-go' : 'pill-err') + ' mono">' + (g.passed ? '✓ ' : '✕ ') + esc(g.label) + ': ' + esc(g.actual) + ' (' + esc(g.threshold) + ')</span>'
+      ).join('');
+      const vCol = v => v === 'PASS' ? 'var(--success)' : v === 'FAIL' ? 'var(--error)' : 'var(--warning)';
+      document.getElementById('insp-cases').innerHTML = (r.cases || []).map(c =>
+        '<div style="padding:12px;border-radius:10px;background:var(--bg);border:1px solid var(--border)">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">' +
+            '<span class="mono" style="font-weight:700">' + esc(c.id) + '</span>' +
+            '<span class="mono" style="font-size:10.5px;color:var(--muted)">' + esc(c.category) + '</span>' +
+          '</div>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:11px">' +
+            '<div><div class="mono" style="font-weight:600;color:' + vCol(c.fromVerdict) + '">FROM: ' + esc(c.fromVerdict) + ' (' + c.fromMs + 'ms)</div>' +
+              '<pre class="mono" style="margin:4px 0 0;padding:6px;border-radius:6px;background:var(--surface);border:1px solid var(--border);white-space:pre-wrap;word-break:break-word;max-height:110px;overflow:auto">' + esc(c.fromText ?? '[' + c.fromReason + ']') + '</pre></div>' +
+            '<div><div class="mono" style="font-weight:600;color:' + vCol(c.toVerdict) + '">TO: ' + esc(c.toVerdict) + ' (' + c.toMs + 'ms)</div>' +
+              '<pre class="mono" style="margin:4px 0 0;padding:6px;border-radius:6px;background:var(--surface);border:1px solid var(--border);white-space:pre-wrap;word-break:break-word;max-height:110px;overflow:auto">' + esc(c.toText ?? '[' + c.toReason + ']') + '</pre></div>' +
+          '</div>' +
+        '</div>'
+      ).join('');
+      secEl.style.display = 'grid';
+      secEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    document.querySelectorAll('button.inspect-btn').forEach(btn => {
+      btn.addEventListener('click', () => openInspector(Number(btn.dataset.idx)));
+    });
 
     // In embedded iframe previews (where relative file links are sandboxed), show exact open command on click
     if (window.self !== window.top) {
@@ -616,7 +686,7 @@ export function renderConsolidatedDashboardHtml(inputs: DashboardRunInput[]): st
           const cmd = 'open "' + abs + '"';
           const toast = document.getElementById('link-toast');
           document.getElementById('link-toast-msg').textContent =
-            'Embedded preview cannot open local files directly. Open in Chrome/Preview via Terminal: ' + cmd + '  (or open output/uacee-dashboard.html in Chrome for direct links)';
+            'Embedded preview cannot launch external files. Use the Inspect button above, or run in Terminal: ' + cmd;
           toast.style.display = 'block';
           if (navigator.clipboard) navigator.clipboard.writeText(cmd).catch(() => {});
         });
