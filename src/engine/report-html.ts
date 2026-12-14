@@ -545,8 +545,31 @@ export function renderThanosHtml(report: SealedRunReport): string {
       (regList.length ? esc(regList.join(', ')) : 'None') +
       ' · <strong>Improvements (' + summary.paired.improvements + '):</strong> ' +
       (impList.length ? esc(impList.join(', ')) : 'None') + '</div>';
+    function formatArmRuntime(p) {
+      if (!p) return 'Not captured';
+      const parts = [];
+      if (p.runtimeName) parts.push(p.runtimeName + (p.runtimeVersion ? ' ' + p.runtimeVersion : ''));
+      if (p.modelFormat) parts.push(p.modelFormat);
+      if (p.parameterSize) parts.push(p.parameterSize);
+      if (p.quantization) parts.push(p.quantization);
+      if (p.loadedContextLength) parts.push('ctx ' + p.loadedContextLength);
+      if (p.modelReturned && p.modelReturned !== p.modelRequested) parts.push('resolved: ' + p.modelReturned);
+      if (p.systemFingerprint) parts.push('fp: ' + p.systemFingerprint);
+      return parts.length ? parts.join(' · ') : p.provider;
+    }
+    function formatHostEnv(h) {
+      if (!h) return '';
+      const osLabel = h.platform === 'darwin' && h.osVersion ? 'macOS ' + h.osVersion : h.platform + ' ' + h.osRelease;
+      return [osLabel, h.cpuModel, h.totalMemoryGb + ' GB', 'Node ' + h.nodeVersion, h.uaceeGitSha ? 'git ' + h.uaceeGitSha : '']
+        .filter(Boolean).join(' · ');
+    }
+    const provLine = REPORT.provenance
+      ? ' | Host: ' + formatHostEnv(REPORT.provenance.host) +
+        ' | FROM runtime: ' + formatArmRuntime(REPORT.provenance.from) +
+        ' | TO runtime: ' + formatArmRuntime(REPORT.provenance.to)
+      : '';
     document.getElementById('print-digests').textContent =
-      'planDigest: ' + REPORT.planDigest + ' | evidenceDigest: ' + REPORT.evidenceDigest;
+      'planDigest: ' + REPORT.planDigest + ' | evidenceDigest: ' + REPORT.evidenceDigest + provLine;
 
     // Cmd+K focuses search
     window.addEventListener('keydown', (e) => {
@@ -876,9 +899,16 @@ export function renderThanosHtml(report: SealedRunReport): string {
           '<span class="audit-stamp mono" style="color:' + col + ';border:1.5px solid ' + col + '">' + (g.passed ? 'PASS' : 'FAIL') + '</span>' +
           '</div>';
       }).join('');
+      const provHtml = REPORT.provenance
+        ? '<div style="width:100%;margin-top:6px;padding-top:6px;border-top:1px dashed var(--border);display:flex;flex-direction:column;gap:2px;font-size:10.5px;color:var(--muted)">' +
+          '<div><strong>Host:</strong> ' + esc(formatHostEnv(REPORT.provenance.host)) + '</div>' +
+          '<div><strong>FROM runtime:</strong> ' + esc(formatArmRuntime(REPORT.provenance.from)) + '</div>' +
+          '<div><strong>TO runtime:</strong> ' + esc(formatArmRuntime(REPORT.provenance.to)) + '</div>' +
+          '</div>'
+        : '';
       document.getElementById('digest-bar').innerHTML =
         '<span>planDigest: ' + esc(REPORT.planDigest.slice(0, 26)) + '…</span>' +
-        '<span>evidenceDigest: ' + esc(REPORT.evidenceDigest.slice(0, 26)) + '…</span>';
+        '<span>evidenceDigest: ' + esc(REPORT.evidenceDigest.slice(0, 26)) + '…</span>' + provHtml;
     }
 
     // Case-by-Case Evidence & Response Diff Table + Drawer (Option A replacing Option D Case Stream)

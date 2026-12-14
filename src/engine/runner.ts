@@ -2,6 +2,12 @@ import { randomUUID } from 'node:crypto';
 import { digestObject, type ArmConfig, type RunPlan } from './plan.js';
 import { invokeModel, type InferenceTransport } from './adapter.js';
 import { evaluateOracle } from './oracles.js';
+import {
+  captureHostEnvironment,
+  probeArmRuntime,
+  type ArmRuntimeProvenance,
+  type RunProvenance
+} from './provenance.js';
 import { computeEvaluationSummary, type AttemptEvidence, type EvaluationSummary } from './stats.js';
 
 export type RunReportBody = {
@@ -15,6 +21,7 @@ export type RunReportBody = {
   mode: 'LIVE' | 'MOCK';
   from: ArmConfig;
   to: ArmConfig;
+  provenance?: RunProvenance;
   attempts: AttemptEvidence[];
   summary: EvaluationSummary;
 };
@@ -53,12 +60,18 @@ export async function runEvaluationPlan(plan: RunPlan, options: RunOptions = {})
     { role: 'to', arm: plan.to }
   ];
 
+  const host = captureHostEnvironment();
+  const armProvenance: Partial<Record<'from' | 'to', ArmRuntimeProvenance>> = {};
+
   // Strictly serial across arms so memory-constrained hardware (e.g. 8 GB M2 Air)
   // never holds FROM and TO weights in RAM simultaneously.
   for (const { role, arm } of arms) {
     if (options.onArmStart) {
       await options.onArmStart(role, arm);
     }
+
+    const prov = await probeArmRuntime(arm, mode);
+    armProvenance[role] = prov;
 
     for (let repeat = 1; repeat <= plan.execution.repetitions; repeat++) {
       for (const evalCase of plan.cases) {
@@ -69,6 +82,15 @@ export async function runEvaluationPlan(plan: RunPlan, options: RunOptions = {})
           prompt: evalCase.prompt,
           systemPrompt: evalCase.systemPrompt
         });
+
+        if (response.ok) {
+          if (!prov.modelReturned && response.modelReturned) {
+            prov.modelReturned = response.modelReturned;
+          }
+          if (!prov.systemFingerprint && response.systemFingerprint) {
+            prov.systemFingerprint = response.systemFingerprint;
+          }
+        }
 
         const oracleResult = await evaluateOracle(evalCase.oracle, response);
         const promptTokens = response.ok ? (response.usage.promptTokens ?? 0) : 0;
@@ -103,6 +125,12 @@ export async function runEvaluationPlan(plan: RunPlan, options: RunOptions = {})
   const completedAt = new Date().toISOString();
   const summary = computeEvaluationSummary(plan.from, plan.to, attempts, plan.gates);
 
+  const provenance: RunProvenance = {
+    host,
+    from: armProvenance.from!,
+    to: armProvenance.to!
+  };
+
   const body: RunReportBody = {
     schemaVersion: '2.0',
     runId,
@@ -114,6 +142,7 @@ export async function runEvaluationPlan(plan: RunPlan, options: RunOptions = {})
     mode,
     from: plan.from,
     to: plan.to,
+    provenance,
     attempts,
     summary
   };

@@ -11,6 +11,7 @@ export type ModelResponse =
       ok: true;
       modelRequested: string;
       modelReturned: string;
+      systemFingerprint?: string;
       text: string;
       finishReason: 'stop';
       elapsedMs: number;
@@ -339,11 +340,16 @@ export async function invokeOpenAiCompatible(call: InferenceCall): Promise<Model
     if (tt !== undefined) usage.totalTokens = tt;
 
     const modelReturned = typeof data.model === 'string' && data.model.trim() ? data.model : arm.model;
+    const systemFingerprint =
+      typeof data.system_fingerprint === 'string' && data.system_fingerprint.trim()
+        ? data.system_fingerprint.trim()
+        : undefined;
 
     return {
       ok: true,
       modelRequested: arm.model,
       modelReturned,
+      ...(systemFingerprint ? { systemFingerprint } : {}),
       text: message.content,
       finishReason: 'stop',
       elapsedMs: elapsed(),
