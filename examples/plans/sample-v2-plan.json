@@ -1,0 +1,110 @@
+{
+  "schemaVersion": "2.0",
+  "planId": "uacee-sample-local-8gb-v2",
+  "title": "Sample FROM → TO Comparison (8 GB Apple Silicon Baseline)",
+  "description": "Demonstrates exact-text, trimmed-text, regex, json-schema, and executable Python code oracles in a single serial RunPlan.",
+  "from": {
+    "id": "from-baseline",
+    "label": "Baseline (MLX / Cloud)",
+    "provider": "mock",
+    "baseUrl": "http://127.0.0.1:1234",
+    "model": "qwen3.5-4b-mlx",
+    "temperature": 0,
+    "maxOutputTokens": 256,
+    "seed": 42,
+    "timeoutMs": 30000,
+    "hardware": {
+      "label": "Apple M2 Air 8GB",
+      "runtime": "lm-studio-mlx",
+      "quantization": "4bit",
+      "ramGb": 8
+    },
+    "costPer1kInputTokensUsd": 0,
+    "costPer1kOutputTokensUsd": 0
+  },
+  "to": {
+    "id": "to-candidate-gguf",
+    "label": "Candidate (llama-server GGUF Q4_K_M)",
+    "provider": "mock",
+    "baseUrl": "http://127.0.0.1:8080",
+    "model": "qwen3.5-4b-q4_k_m",
+    "temperature": 0,
+    "maxOutputTokens": 256,
+    "seed": 42,
+    "timeoutMs": 30000,
+    "hardware": {
+      "label": "Apple M2 Air 8GB",
+      "runtime": "llama-server",
+      "quantization": "Q4_K_M",
+      "ramGb": 8
+    },
+    "costPer1kInputTokensUsd": 0,
+    "costPer1kOutputTokensUsd": 0
+  },
+  "execution": {
+    "repetitions": 2,
+    "serial": true,
+    "maxTotalRequests": 100
+  },
+  "gates": {
+    "minCorrectnessRate": 0.85,
+    "minCompletionRate": 0.95,
+    "maxRegressionCount": 0,
+    "maxCorrectnessDrop": 0.05,
+    "maxP95LatencyMs": 1500
+  },
+  "cases": [
+    {
+      "id": "arith-precedence",
+      "category": "reasoning",
+      "prompt": "Compute 6 + 3 * 4. Reply with only the integer.",
+      "oracle": { "kind": "exact-text", "expected": "18" }
+    },
+    {
+      "id": "arith-orders",
+      "category": "reasoning",
+      "prompt": "Compute (2^3 * 4) + 1. Reply with only the integer.",
+      "oracle": { "kind": "trimmed-text", "expected": "33" }
+    },
+    {
+      "id": "structured-json-summary",
+      "category": "structured-json",
+      "prompt": "Return valid JSON matching {status:'ok', count: integer>=1, items: string[]}.",
+      "oracle": {
+        "kind": "json-schema",
+        "extractCodeFence": true,
+        "schema": {
+          "type": "object",
+          "required": ["status", "count", "items"],
+          "additionalProperties": false,
+          "properties": {
+            "status": { "const": "ok" },
+            "count": { "type": "integer", "minimum": 1 },
+            "items": { "type": "array", "minItems": 1, "items": { "type": "string" } }
+          }
+        }
+      }
+    },
+    {
+      "id": "status-regex-check",
+      "category": "formatting",
+      "prompt": "Reply with 'Verified: 200 OK'.",
+      "oracle": { "kind": "regex", "pattern": "^Verified:\\s+200\\s+OK$" }
+    },
+    {
+      "id": "code-python-add",
+      "category": "coding",
+      "prompt": "Write a Python function `def add(a, b):` that returns the sum of a and b.",
+      "oracle": {
+        "kind": "command",
+        "stdinMode": "extract-code",
+        "timeoutMs": 5000,
+        "command": [
+          "python3",
+          "-c",
+          "import sys; ns={}; exec(sys.stdin.read(), ns); assert ns['add'](2, 3) == 5 and ns['add'](-4, 4) == 0"
+        ]
+      }
+    }
+  ]
+}

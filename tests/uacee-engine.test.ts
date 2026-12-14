@@ -1,0 +1,284 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { loadRunPlanFile, validateRunPlan, type RunPlan } from '../src/engine/plan.js';
+import { createMockTransport, invokeOpenAiCompatible } from '../src/engine/adapter.js';
+import { evaluateOracle } from '../src/engine/oracles.js';
+import { mcnemarExactPValue, wilsonCi95 } from '../src/engine/stats.js';
+import { runEvaluationPlan, verifyRunReportIntegrity } from '../src/engine/runner.js';
+import { renderThanosHtml } from '../src/engine/report-html.js';
+import { buildDashboardPayload, renderConsolidatedDashboardHtml } from '../src/engine/dashboard-html.js';
+import { appendRunHistory, resolveSafeOutDir } from '../src/engine/history.js';
+
+const samplePlanPath = join(process.cwd(), 'examples/plans/sample-v2-plan.json');
+
+test('loads and validates the sample v2 plan with deterministic digest', () => {
+  const first = loadRunPlanFile(samplePlanPath);
+  const second = loadRunPlanFile(samplePlanPath);
+  assert.equal(first.plan.planId, 'uacee-sample-local-8gb-v2');
+  assert.equal(first.planDigest, second.planDigest);
+  assert.match(first.planDigest, /^sha256:[0-9a-f]{64}$/);
+});
+
+test('rejects remote openai-compatible endpoint unless allowRemote is explicitly true', () => {
+  const { plan } = loadRunPlanFile(samplePlanPath);
+  const remotePlan: RunPlan = {
+    ...plan,
+    from: {
+      ...plan.from,
+      provider: 'openai-compatible',
+      baseUrl: 'https://api.openai.com/v1'
+    }
+  };
+  const rejected = validateRunPlan(remotePlan);
+  assert.equal(rejected.valid, false);
+  if (!rejected.valid) {
+    assert.ok(rejected.issues.some(i => i.path === 'from.allowRemote'));
+  }
+
+  const allowed = validateRunPlan({
+    ...remotePlan,
+    from: { ...remotePlan.from, allowRemote: true }
+  });
+  assert.equal(allowed.valid, true);
+
+  // extraBody allows runtime-specific controls (e.g. disabling thinking) but blocks reserved overrides
+  const withThinkingOff = validateRunPlan({
+    ...plan,
+    from: { ...plan.from, extraBody: { chat_template_kwargs: { enable_thinking: false } } }
+  });
+  assert.equal(withThinkingOff.valid, true);
+
+  const ollamaNative = validateRunPlan({
+    ...plan,
+    to: {
+      ...plan.to,
+      provider: 'ollama-native',
+      baseUrl: 'http://127.0.0.1:11434',
+      extraBody: { think: false }
+    }
+  });
+  assert.equal(ollamaNative.valid, true);
+
+  const badExtraBody = validateRunPlan({
+    ...plan,
+    from: { ...plan.from, extraBody: { stream: true } }
+  });
+  assert.equal(badExtraBody.valid, false);
+  if (!badExtraBody.valid) {
+    assert.ok(badExtraBody.issues.some(i => i.path === 'from.extraBody.stream'));
+  }
+});
+
+test('adapter fails closed on remote endpoint without allowRemote and on missing apiKeyEnv', async () => {
+  const { plan } = loadRunPlanFile(samplePlanPath);
+  const resRemote = await invokeOpenAiCompatible({
+    arm: { ...plan.from, provider: 'openai-compatible', baseUrl: 'https://api.example.com' },
+    caseId: 'c1',
+    repeat: 1,
+    prompt: 'hi'
+  });
+  assert.equal(resRemote.ok, false);
+  if (!resRemote.ok) assert.equal(resRemote.code, 'REMOTE_NOT_ALLOWED');
+
+  const resKey = await invokeOpenAiCompatible({
+    arm: {
+      ...plan.from,
+      provider: 'openai-compatible',
+      baseUrl: 'https://api.example.com',
+      allowRemote: true,
+      apiKeyEnv: 'UACEE_NONEXISTENT_KEY_FOR_TEST'
+    },
+    caseId: 'c1',
+    repeat: 1,
+    prompt: 'hi'
+  });
+  assert.equal(resKey.ok, false);
+  if (!resKey.ok) assert.equal(resKey.code, 'API_KEY_MISSING');
+});
+
+test('evaluates exact-text, trimmed-text, regex, json-schema, and executable python command oracles', async () => {
+  const okResp = (text: string) => ({
+    ok: true as const,
+    modelRequested: 'm',
+    modelReturned: 'm',
+    text,
+    finishReason: 'stop' as const,
+    elapsedMs: 12,
+    usage: {}
+  });
+
+  const rExactFail = await evaluateOracle({ kind: 'exact-text', expected: '18' }, okResp(' 18 '));
+  assert.equal(rExactFail.verdict, 'FAIL');
+
+  const rTrimPass = await evaluateOracle({ kind: 'trimmed-text', expected: '18' }, okResp(' 18\n'));
+  assert.equal(rTrimPass.verdict, 'PASS');
+
+  const rJsonPass = await evaluateOracle(
+    {
+      kind: 'json-schema',
+      extractCodeFence: true,
+      schema: { type: 'object', required: ['x'], properties: { x: { type: 'integer' } } }
+    },
+    okResp('```json\n{"x": 42}\n```')
+  );
+  assert.equal(rJsonPass.verdict, 'PASS');
+
+  const rCmdPass = await evaluateOracle(
+    {
+      kind: 'command',
+      stdinMode: 'extract-code',
+      command: ['python3', '-c', 'import sys; ns={}; exec(sys.stdin.read(), ns); assert ns["mul"](3,4)==12']
+    },
+    okResp('```python\ndef mul(a, b):\n    return a * b\n```')
+  );
+  assert.equal(rCmdPass.verdict, 'PASS');
+
+  const rCmdFail = await evaluateOracle(
+    {
+      kind: 'command',
+      stdinMode: 'extract-code',
+      command: ['python3', '-c', 'import sys; ns={}; exec(sys.stdin.read(), ns); assert ns["mul"](3,4)==12']
+    },
+    okResp('def mul(a, b):\n    return a + b\n')
+  );
+  assert.equal(rCmdFail.verdict, 'FAIL');
+
+  const rUngraded = await evaluateOracle(
+    { kind: 'exact-text', expected: '18' },
+    { ok: false, code: 'INCOMPLETE_GENERATION', message: 'hit cap', elapsedMs: 50 }
+  );
+  assert.equal(rUngraded.verdict, 'UNGRADED');
+});
+
+test('computes Wilson 95% CI and exact two-sided McNemar p-value accurately', () => {
+  const ci = wilsonCi95(30, 30);
+  assert.ok(ci && ci.low > 0.88 && ci.high === 1);
+  assert.equal(mcnemarExactPValue(0, 0), 1);
+  // 0 regressions vs 12 improvements -> 2 * 0.5^12 = 0.000488... -> ~0.0005
+  assert.equal(mcnemarExactPValue(0, 12), 0.0005);
+});
+
+test('runs serial FROM -> TO evaluation, verifies integrity seal, and emits GO / CONDITIONAL_GO / NO_GO / INSUFFICIENT_EVIDENCE', async () => {
+  const { plan } = loadRunPlanFile(samplePlanPath);
+  const armOrder: string[] = [];
+
+  const goTransport = createMockTransport(async (call) => {
+    const c = plan.cases.find(x => x.id === call.caseId)!;
+    let text = 'ok';
+    if (c.oracle.kind === 'exact-text' || c.oracle.kind === 'trimmed-text') text = c.oracle.expected;
+    if (c.oracle.kind === 'json-schema') text = JSON.stringify({ status: 'ok', count: 2, items: ['a'] });
+    if (c.oracle.kind === 'regex') text = 'Verified: 200 OK';
+    if (c.oracle.kind === 'command') text = 'def add(a, b):\n    return a + b\n';
+    return {
+      ok: true,
+      modelRequested: call.arm.model,
+      modelReturned: call.arm.model,
+      text,
+      finishReason: 'stop',
+      elapsedMs: 250,
+      usage: { promptTokens: 40, completionTokens: 15, totalTokens: 55 }
+    };
+  });
+
+  const goReport = await runEvaluationPlan(plan, {
+    transport: goTransport,
+    mode: 'MOCK',
+    onArmStart: (role) => { armOrder.push(role); }
+  });
+
+  assert.deepEqual(armOrder, ['from', 'to']);
+  assert.equal(goReport.summary.decision, 'GO');
+  assert.equal(goReport.summary.humanApprovalRequired, true);
+  assert.equal(goReport.summary.paired.bothPass, 10);
+  assert.equal(goReport.summary.paired.regressions, 0);
+  assert.equal(verifyRunReportIntegrity(goReport), true);
+
+  // Tampering must break the integrity seal
+  const tampered = { ...goReport, title: 'TAMPERED' };
+  assert.equal(verifyRunReportIntegrity(tampered), false);
+
+  // Latency breach only -> CONDITIONAL_GO
+  const slowToTransport = createMockTransport(async (call) => {
+    const base = await goTransport(call);
+    if (!base.ok) return base;
+    return { ...base, elapsedMs: call.arm.id === plan.to.id ? 2500 : 250 };
+  });
+  const condReport = await runEvaluationPlan(plan, { transport: slowToTransport, mode: 'MOCK' });
+  assert.equal(condReport.summary.decision, 'CONDITIONAL_GO');
+
+  // Regression on TO -> NO_GO
+  const regTransport = createMockTransport(async (call) => {
+    const base = await goTransport(call);
+    if (!base.ok) return base;
+    if (call.arm.id === plan.to.id && call.caseId === 'arith-precedence') {
+      return { ...base, text: '24' };
+    }
+    return base;
+  });
+  const noGoReport = await runEvaluationPlan(plan, { transport: regTransport, mode: 'MOCK' });
+  assert.equal(noGoReport.summary.decision, 'NO_GO');
+  assert.equal(noGoReport.summary.paired.regressions, 2);
+
+  // All TO requests fail -> INSUFFICIENT_EVIDENCE
+  const failTransport = createMockTransport(async (call) => {
+    if (call.arm.id === plan.to.id) {
+      return { ok: false, code: 'REQUEST_TIMEOUT', message: 'timed out', elapsedMs: 30000 };
+    }
+    return goTransport(call);
+  });
+  const insuffReport = await runEvaluationPlan(plan, { transport: failTransport, mode: 'MOCK' });
+  assert.equal(insuffReport.summary.decision, 'INSUFFICIENT_EVIDENCE');
+
+  // Hybrid THANOS v2 HTML report renders offline with escaped JSON payload & key sections
+  const html = renderThanosHtml(noGoReport);
+  assert.ok(html.includes('UACEE THANOS v2'));
+  assert.ok(html.includes('id="chart-radar"'));
+  assert.ok(html.includes('id="chart-sankey"'));
+  assert.ok(html.includes('id="chart-graph"'));
+  assert.ok(html.includes('id="diff-drawer"'));
+  assert.ok(html.includes('id="export-pdf"'));
+  assert.ok(html.includes('id="download-json"'));
+  assert.ok(html.includes('@media print'));
+  assert.ok(html.includes(noGoReport.evidenceDigest));
+  assert.ok(!html.includes('</script><script>alert'));
+
+  // Run history ledger + overwrite protection
+  const tmp = mkdtempSync(join(tmpdir(), 'uacee-hist-'));
+  try {
+    const out1 = resolveSafeOutDir(tmp, goReport.runId, goReport.completedAt);
+    assert.equal(out1, tmp);
+    writeFileSync(join(out1, 'run-report.json'), '{}');
+
+    const out2 = resolveSafeOutDir(tmp, noGoReport.runId, noGoReport.completedAt);
+    assert.notEqual(out2, tmp);
+    assert.ok(out2.startsWith(tmp));
+
+    const ledgerPath = join(tmp, 'runs-history.jsonl');
+    appendRunHistory(ledgerPath, goReport, out1);
+    appendRunHistory(ledgerPath, noGoReport, out2);
+    const lines = readFileSync(ledgerPath, 'utf8').trim().split('\n').map(l => JSON.parse(l));
+    assert.equal(lines.length, 2);
+    assert.equal(lines[0].decision, 'GO');
+    assert.equal(lines[1].decision, 'NO_GO');
+    assert.equal(lines[1].evidenceDigest, noGoReport.evidenceDigest);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+
+  // Consolidated multi-run dashboard aggregates runs and observations
+  const dashPayload = buildDashboardPayload([
+    { report: goReport, relativeHtmlPath: 'run1/thanos-report.html' },
+    { report: noGoReport, relativeHtmlPath: 'run2/thanos-report.html' }
+  ]);
+  assert.equal(dashPayload.totalRuns, 2);
+  assert.ok(dashPayload.models.length >= 2);
+  assert.ok(dashPayload.observations.length >= 2);
+  const dashHtml = renderConsolidatedDashboardHtml([
+    { report: goReport, relativeHtmlPath: 'run1/thanos-report.html' }
+  ]);
+  assert.ok(dashHtml.includes('UACEE · MASTER DASHBOARD'));
+  assert.ok(dashHtml.includes('id="chart-frontier"'));
+});
