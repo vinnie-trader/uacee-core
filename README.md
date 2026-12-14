@@ -11,9 +11,13 @@ npm run uacee:run -- --plan examples/plans/sample-v2-plan.json --out output/v2-d
 open output/v2-demo/thanos-report.html
 
 # 2. Real 10-case Code & Reasoning Suite (5 executable Python oracles + JSON Schema + reasoning)
-#    Edit `from.baseUrl` / `to.baseUrl` (and `allowRemote: true` + `apiKeyEnv` for cloud APIs)
-npm run uacee:run -- --plan examples/plans/uacee-coding-suite-v2.json --out output/live-run
-open output/live-run/thanos-report.html
+#    Edit `from.baseUrl` / `to.baseUrl` (and `allowRemote: true` + `apiKeyEnv` in gitignored `.env` for cloud APIs)
+npm run uacee:run -- --plan examples/plans/uacee-coding-suite-v2.json --out output/live-run --pause-between-arms
+open output/live-run/thanos-report.html   # plus auto-generated thanos-report.pdf
+
+# 3. Build the Consolidated Multi-Run Master Dashboard (HTML + landscape A4 PDF across all live runs)
+npm run uacee:dashboard
+open output/uacee-dashboard.html
 ```
 
 - **Plans:** [sample-v2-plan.json](examples/plans/sample-v2-plan.json) (5-case smoke plan) · [uacee-coding-suite-v2.json](examples/plans/uacee-coding-suite-v2.json) (10-case executable coding &amp; reasoning suite)
