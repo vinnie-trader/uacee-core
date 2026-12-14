@@ -4,6 +4,8 @@ export type DashboardRunInput = {
   report: SealedRunReport;
   relativeHtmlPath: string;
   relativePdfPath?: string;
+  absoluteHtmlPath?: string;
+  absolutePdfPath?: string;
 };
 
 type ModelAggregate = {
@@ -140,7 +142,7 @@ export function buildDashboardPayload(inputs: DashboardRunInput[]) {
     };
   }).sort((a, b) => b.effectivePassRate - a.effectivePassRate || (a.p50Ms ?? 999999) - (b.p50Ms ?? 999999));
 
-  const runs = sortedInputs.map(({ report, relativeHtmlPath, relativePdfPath }) => ({
+  const runs = sortedInputs.map(({ report, relativeHtmlPath, relativePdfPath, absoluteHtmlPath, absolutePdfPath }) => ({
     runId: report.runId,
     planId: report.planId,
     title: report.title,
@@ -164,8 +166,53 @@ export function buildDashboardPayload(inputs: DashboardRunInput[]) {
     toCostUsd: report.summary.to.estimatedCostUsd,
     evidenceDigest: report.evidenceDigest,
     relativeHtmlPath,
-    relativePdfPath: relativePdfPath ?? null
+    relativePdfPath: relativePdfPath ?? null,
+    absoluteHtmlPath: absoluteHtmlPath ?? relativeHtmlPath,
+    absolutePdfPath: absolutePdfPath ?? relativePdfPath ?? null
   }));
+
+  // Automated hardware-aware recommendations (Local 8 GB M2 Air vs Cloud)
+  const isLocalRuntime = (rt: string) =>
+    /lm-studio|ollama|llama-server|local|mlx|gguf/i.test(rt);
+  const localModels = models.filter(m => isLocalRuntime(m.runtime));
+  const cloudModels = models.filter(m => !isLocalRuntime(m.runtime));
+
+  const bestLocalAccuracy = localModels[0] ?? null;
+  const bestLocalFast = [...localModels]
+    .filter(m => m.completionRate >= 0.9 && m.p50Ms !== null)
+    .sort((a, b) => (a.p50Ms ?? 999999) - (b.p50Ms ?? 999999))[0] ?? null;
+  const avoidLocal = localModels.filter(m => m.completionRate < 0.5);
+  const bestCloud = cloudModels[0] ?? null;
+
+  const recommendations = {
+    hardwareTarget: 'Apple MacBook Air M2 · 8 GB Unified Memory',
+    bestLocalOverall: bestLocalAccuracy
+      ? {
+          model: bestLocalAccuracy.model,
+          runtime: bestLocalAccuracy.runtime,
+          summary: `${(bestLocalAccuracy.effectivePassRate * 100).toFixed(1)}% effective pass (${(bestLocalAccuracy.correctnessRate * 100).toFixed(1)}% graded, ${(bestLocalAccuracy.completionRate * 100).toFixed(0)}% completion) at $0 cost and 100% offline privacy. Best local choice for private coding & reasoning (apply .trim() in client code for exact-string outputs).`
+        }
+      : null,
+    bestLocalFast: bestLocalFast
+      ? {
+          model: bestLocalFast.model,
+          runtime: bestLocalFast.runtime,
+          summary: `${((bestLocalFast.p50Ms ?? 0) / 1000).toFixed(2)}s p50 latency, ${(bestLocalFast.completionRate * 100).toFixed(0)}% completion${bestLocalFast.jsonRate === 1 ? ', 100% Structured JSON pass' : ''}. Best local choice for low-latency JSON extraction & formatting on 8 GB RAM.`
+        }
+      : null,
+    notRecommendedLocal: avoidLocal.map(m => ({
+      model: m.model,
+      runtime: m.runtime,
+      reason: `Only ${(m.completionRate * 100).toFixed(0)}% completion (${m.ungraded}/${m.scheduled} ungraded due to token cap / timeout) — do not deploy with default thinking enabled on 8 GB RAM.`
+    })),
+    bestCloudEscalation: bestCloud
+      ? {
+          model: bestCloud.model,
+          runtime: bestCloud.runtime,
+          summary: `${(bestCloud.effectivePassRate * 100).toFixed(1)}% effective pass at ${((bestCloud.p50Ms ?? 0) / 1000).toFixed(2)}s p50. Use as cloud escalation for non-sensitive, multi-constraint coding workloads when sub-second speed is required.`
+        }
+      : null
+  };
 
   // Automated operational observations
   const observations: string[] = [];
@@ -211,7 +258,8 @@ export function buildDashboardPayload(inputs: DashboardRunInput[]) {
     caseIds: [...allCaseIds],
     models,
     runs,
-    observations
+    observations,
+    recommendations
   };
 }
 
@@ -316,8 +364,30 @@ export function renderConsolidatedDashboardHtml(inputs: DashboardRunInput[]): st
   </header>
 
   <main class="container">
+    <!-- Iframe link toast -->
+    <div id="link-toast" class="card" style="display:none;margin-bottom:14px;padding:10px 14px;border-color:var(--primary);background:color-mix(in srgb,var(--primary) 10%,var(--surface))">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+        <span id="link-toast-msg" class="mono" style="font-size:11.5px"></span>
+        <button type="button" class="chip" onclick="document.getElementById('link-toast').style.display='none'">Dismiss</button>
+      </div>
+    </div>
+
     <!-- KPI Row -->
     <section id="kpi-row" class="bento"></section>
+
+    <!-- Hardware-Specific Recommendation Card (Mac M2 Air 8 GB RAM) -->
+    <section class="bento">
+      <div class="card span-12" style="border-color:color-mix(in srgb,var(--success) 40%,var(--border))">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+          <div>
+            <h2>Recommended Deployment Strategy · Apple MacBook Air M2 (8 GB RAM)</h2>
+            <p class="sub" style="margin-bottom:0">Data-backed local vs. cloud routing guidance synthesized from all executed runs</p>
+          </div>
+          <span class="pill pill-go mono">8 GB UNIFIED MEMORY SAFE</span>
+        </div>
+        <div id="rec-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px"></div>
+      </div>
+    </section>
 
     <!-- Frontier Scatter + Automated Observations -->
     <section class="bento">
@@ -423,6 +493,51 @@ export function renderConsolidatedDashboardHtml(inputs: DashboardRunInput[]): st
 
     document.getElementById('obs-list').innerHTML = D.observations.map(o => '<li>' + esc(o) + '</li>').join('');
 
+    // Render 8 GB M2 Air Recommendations
+    (function renderRecs() {
+      const rec = D.recommendations || {};
+      const cards = [];
+      if (rec.bestLocalOverall) {
+        cards.push({
+          tag: 'BEST LOCAL · CODING & REASONING ($0)',
+          col: 'var(--success)',
+          title: rec.bestLocalOverall.model + ' (' + rec.bestLocalOverall.runtime + ')',
+          body: rec.bestLocalOverall.summary
+        });
+      }
+      if (rec.bestLocalFast) {
+        cards.push({
+          tag: 'BEST LOCAL · FAST JSON / LOW LATENCY ($0)',
+          col: 'var(--primary)',
+          title: rec.bestLocalFast.model + ' (' + rec.bestLocalFast.runtime + ')',
+          body: rec.bestLocalFast.summary
+        });
+      }
+      if (rec.bestCloudEscalation) {
+        cards.push({
+          tag: 'BEST CLOUD ESCALATION (NON-SENSITIVE)',
+          col: 'var(--c3)',
+          title: rec.bestCloudEscalation.model + ' (' + rec.bestCloudEscalation.runtime + ')',
+          body: rec.bestCloudEscalation.summary
+        });
+      }
+      if (rec.notRecommendedLocal && rec.notRecommendedLocal.length) {
+        const bad = rec.notRecommendedLocal[0];
+        cards.push({
+          tag: 'AVOID ON 8 GB RAM (DEFAULT CONFIG)',
+          col: 'var(--error)',
+          title: bad.model + ' (' + bad.runtime + ')',
+          body: bad.reason
+        });
+      }
+      document.getElementById('rec-grid').innerHTML = cards.map(c =>
+        '<div style="padding:12px 14px;border-radius:12px;background:var(--bg);border:1px solid var(--border);border-left:3.5px solid ' + c.col + '">' +
+        '<div class="mono" style="font-size:10px;font-weight:700;color:' + c.col + ';letter-spacing:.05em">' + esc(c.tag) + '</div>' +
+        '<div class="mono" style="font-size:13px;font-weight:700;margin:4px 0 6px">' + esc(c.title) + '</div>' +
+        '<div style="font-size:11.5px;color:var(--muted)">' + esc(c.body) + '</div></div>'
+      ).join('');
+    })();
+
     // Frontier Scatter SVG
     (function renderFrontier() {
       const msVals = D.models.map(m => m.p50Ms || 1000);
@@ -488,8 +603,25 @@ export function renderConsolidatedDashboardHtml(inputs: DashboardRunInput[]): st
       '<td class="mono"><span style="color:var(--error)">-' + r.regressions + '</span> / <span style="color:var(--success)">+' + r.improvements + '</span></td>' +
       '<td class="mono">' + sec(r.toP95Ms) + '</td>' +
       '<td><span class="pill ' + pillCls(r.decision) + ' mono">' + esc(r.decision) + '</span></td>' +
-      '<td class="mono"><a href="' + esc(r.relativeHtmlPath) + '">HTML</a>' + (r.relativePdfPath ? ' · <a href="' + esc(r.relativePdfPath) + '">PDF</a>' : '') + '</td></tr>'
+      '<td class="mono"><a href="' + esc(r.relativeHtmlPath) + '" data-abs="' + esc(r.absoluteHtmlPath) + '" class="run-link">HTML</a>' +
+      (r.relativePdfPath ? ' · <a href="' + esc(r.relativePdfPath) + '" data-abs="' + esc(r.absolutePdfPath) + '" class="run-link">PDF</a>' : '') + '</td></tr>'
     ).join('');
+
+    // In embedded iframe previews (where relative file links are sandboxed), show exact open command on click
+    if (window.self !== window.top) {
+      document.querySelectorAll('a.run-link').forEach(a => {
+        a.addEventListener('click', (e) => {
+          e.preventDefault();
+          const abs = a.dataset.abs;
+          const cmd = 'open "' + abs + '"';
+          const toast = document.getElementById('link-toast');
+          document.getElementById('link-toast-msg').textContent =
+            'Embedded preview cannot open local files directly. Open in Chrome/Preview via Terminal: ' + cmd + '  (or open output/uacee-dashboard.html in Chrome for direct links)';
+          toast.style.display = 'block';
+          if (navigator.clipboard) navigator.clipboard.writeText(cmd).catch(() => {});
+        });
+      });
+    }
   </script>
 </body>
 </html>

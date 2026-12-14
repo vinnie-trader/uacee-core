@@ -46,7 +46,9 @@ async function main(): Promise<void> {
       inputs.push({
         report: parsed,
         relativeHtmlPath: relative(outDir, htmlFile),
-        relativePdfPath: existsSync(pdfFile) ? relative(outDir, pdfFile) : undefined
+        relativePdfPath: existsSync(pdfFile) ? relative(outDir, pdfFile) : undefined,
+        absoluteHtmlPath: htmlFile,
+        absolutePdfPath: existsSync(pdfFile) ? pdfFile : undefined
       });
     } catch {
       // Skip malformed JSON files
