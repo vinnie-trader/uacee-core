@@ -410,9 +410,18 @@ export function renderConsolidatedDashboardHtml(inputs: DashboardRunInput[]): st
     <!-- Frontier Scatter + Automated Observations -->
     <section class="bento">
       <div class="card span-7">
-        <h2>Accuracy vs. Latency Frontier (All Tested Models)</h2>
-        <p class="sub">Top-left is ideal (higher effective pass rate &amp; lower p50 latency) · Bubble size reflects completion rate</p>
-        <div id="chart-frontier"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px">
+          <div>
+            <h2>Accuracy vs. Latency Frontier (All Tested Models)</h2>
+            <p class="sub" style="margin-bottom:0">Log-scale latency spreads fast cloud &amp; local models cleanly · Hover any marker or toggle Ranked Bars</p>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button id="btn-frontier" class="chip" type="button" style="border-color:var(--primary);color:var(--primary)">Log Frontier</button>
+            <button id="btn-bars" class="chip" type="button">Ranked Bars</button>
+          </div>
+        </div>
+        <div id="chart-frontier" style="margin-top:8px"></div>
+        <div id="frontier-legend" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);font-size:11px"></div>
       </div>
       <div class="card span-5">
         <h2>Key Operational Observations</h2>
@@ -571,32 +580,101 @@ export function renderConsolidatedDashboardHtml(inputs: DashboardRunInput[]): st
       ).join('');
     })();
 
-    // Frontier Scatter SVG
-    (function renderFrontier() {
-      const msVals = D.models.map(m => m.p50Ms || 1000);
-      const maxMs = Math.max(...msVals, 10000) * 1.15;
-      const sx = ms => 56 + (ms / maxMs) * 480;
-      const sy = rate => 210 - rate * 175;
-      const colors = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--c4)', 'var(--error)'];
-      const pts = D.models.map((m, i) => {
-        const x = sx(m.p50Ms ?? maxMs * 0.9);
-        const y = sy(m.effectivePassRate);
-        const r = 7 + m.completionRate * 11;
-        const col = colors[i % colors.length];
-        return '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + col + '" fill-opacity="0.25" stroke="' + col + '" stroke-width="2" />' +
-          '<text x="' + (x + r + 6) + '" y="' + (y + 3) + '" fill="var(--fg)" font-size="10.5" font-weight="600">' + esc(m.model) + ' (' + esc(m.runtime) + ')</text>' +
-          '<text x="' + (x + r + 6) + '" y="' + (y + 15) + '" fill="var(--muted)" font-size="9.5" class="mono">' + pct(m.effectivePassRate) + ' · ' + sec(m.p50Ms) + ' p50</text>';
-      }).join('');
-      document.getElementById('chart-frontier').innerHTML =
-        '<svg viewBox="0 0 650 245" style="width:100%;height:auto">' +
-        '<rect x="56" y="30" width="160" height="60" rx="8" fill="var(--success)" fill-opacity="0.07" stroke="var(--success)" stroke-dasharray="4 3" stroke-opacity="0.4" />' +
-        '<text x="64" y="46" fill="var(--success)" font-size="9.5" font-weight="600">Ideal Zone (Fast + Accurate)</text>' +
-        '<line x1="56" y1="210" x2="550" y2="210" stroke="var(--border)" />' +
-        '<line x1="56" y1="30" x2="56" y2="210" stroke="var(--border)" />' +
-        '<text x="300" y="236" text-anchor="middle" fill="var(--muted)" font-size="10">Median Latency p50 (seconds)</text>' +
-        '<text x="16" y="120" text-anchor="middle" fill="var(--muted)" font-size="10" transform="rotate(-90 16 120)">Effective Pass Rate (%)</text>' +
-        pts + '</svg>';
-    })();
+    // Frontier Scatter (Log10 X-axis + numbered markers + legend) & Ranked Bars Toggle
+    const PALETTE = ['#60a5fa', '#34d399', '#a78bfa', '#fbbf24', '#f87171', '#38bdf8', '#fb7185', '#4ade80', '#c084fc'];
+    let frontierMode = 'scatter';
+
+    function renderFrontierView() {
+      const box = document.getElementById('chart-frontier');
+      const legend = document.getElementById('frontier-legend');
+      const btnF = document.getElementById('btn-frontier');
+      const btnB = document.getElementById('btn-bars');
+      btnF.style.borderColor = frontierMode === 'scatter' ? 'var(--primary)' : 'var(--border)';
+      btnF.style.color = frontierMode === 'scatter' ? 'var(--primary)' : 'var(--fg)';
+      btnB.style.borderColor = frontierMode === 'bars' ? 'var(--primary)' : 'var(--border)';
+      btnB.style.color = frontierMode === 'bars' ? 'var(--primary)' : 'var(--fg)';
+
+      if (frontierMode === 'scatter') {
+        // Log10 X-axis from 0.2s (200ms) to 120s (120000ms) so fast & slow models never crowd together
+        const minLog = Math.log10(200);
+        const maxLog = Math.log10(120000);
+        const sx = ms => {
+          const clamped = Math.max(200, Math.min(120000, ms || 100000));
+          return 58 + ((Math.log10(clamped) - minLog) / (maxLog - minLog)) * 555;
+        };
+        const sy = rate => 212 - rate * 176;
+        const ticks = [
+          [300, '0.3s'], [1000, '1s'], [3000, '3s'], [10000, '10s'], [30000, '30s'], [100000, '100s']
+        ];
+        const gridX = ticks.map(([ms, lbl]) => {
+          const x = sx(ms);
+          return '<line x1="' + x + '" y1="28" x2="' + x + '" y2="212" stroke="var(--border)" stroke-dasharray="3 3" opacity="0.6" />' +
+            '<text x="' + x + '" y="226" text-anchor="middle" fill="var(--muted)" font-size="9.5" class="mono">' + lbl + '</text>';
+        }).join('');
+        const gridY = [0, 0.25, 0.5, 0.75, 1].map(r => {
+          const y = sy(r);
+          return '<line x1="58" y1="' + y + '" x2="620" y2="' + y + '" stroke="var(--border)" stroke-dasharray="3 3" opacity="0.5" />' +
+            '<text x="50" y="' + (y + 3) + '" text-anchor="end" fill="var(--muted)" font-size="9.5" class="mono">' + Math.round(r * 100) + '%</text>';
+        }).join('');
+
+        // Slight deterministic jitter if two models share near-identical coordinates
+        const placed = [];
+        const pts = D.models.map((m, i) => {
+          let x = sx(m.p50Ms ?? 95000);
+          let y = sy(m.effectivePassRate);
+          for (const prev of placed) {
+            if (Math.hypot(prev.x - x, prev.y - y) < 22) { y += 14; x += 8; }
+          }
+          placed.push({ x, y });
+          const col = PALETTE[i % PALETTE.length];
+          const r = 10 + m.completionRate * 5;
+          const tip = esc(m.model + ' (' + m.runtime + ') — Effective: ' + pct(m.effectivePassRate) + ', Comp: ' + pct(m.completionRate) + ', p50: ' + sec(m.p50Ms));
+          return '<g><title>' + tip + '</title>' +
+            '<circle cx="' + x + '" cy="' + y + '" r="' + r + '" fill="' + col + '" fill-opacity="0.28" stroke="' + col + '" stroke-width="2.2" />' +
+            '<text x="' + x + '" y="' + (y + 3.5) + '" text-anchor="middle" fill="var(--fg)" font-size="10" font-weight="700" class="mono">' + (i + 1) + '</text>' +
+            '</g>';
+        }).join('');
+
+        box.innerHTML =
+          '<svg viewBox="0 0 650 248" style="width:100%;height:auto">' +
+          '<rect x="58" y="28" width="230" height="58" rx="8" fill="var(--success)" fill-opacity="0.07" stroke="var(--success)" stroke-dasharray="4 3" stroke-opacity="0.4" />' +
+          '<text x="66" y="43" fill="var(--success)" font-size="9.5" font-weight="600">Ideal Zone (Fast &amp; Accurate)</text>' +
+          gridX + gridY +
+          '<line x1="58" y1="212" x2="620" y2="212" stroke="var(--border-strong)" />' +
+          '<line x1="58" y1="28" x2="58" y2="212" stroke="var(--border-strong)" />' +
+          '<text x="340" y="243" text-anchor="middle" fill="var(--muted)" font-size="10">Median Latency p50 (Log Scale)</text>' +
+          '<text x="14" y="120" text-anchor="middle" fill="var(--muted)" font-size="10" transform="rotate(-90 14 120)">Effective Pass Rate (%)</text>' +
+          pts + '</svg>';
+
+        legend.style.display = 'flex';
+        legend.innerHTML = D.models.map((m, i) => {
+          const col = PALETTE[i % PALETTE.length];
+          return '<span style="display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:6px;background:var(--bg);border:1px solid var(--border)">' +
+            '<span class="mono" style="display:inline-block;width:16px;height:16px;line-height:16px;text-align:center;border-radius:999px;background:' + col + ';color:#08111f;font-size:10px;font-weight:700">' + (i + 1) + '</span>' +
+            '<span class="mono" style="font-weight:600">' + esc(m.model) + '</span>' +
+            '<span style="color:var(--muted)">(' + esc(m.runtime) + ' · ' + pct(m.effectivePassRate) + ' · ' + sec(m.p50Ms) + ')</span></span>';
+        }).join('');
+      } else {
+        // Ranked Horizontal Bars (100% overlap-proof for any number of models)
+        const H = Math.max(160, D.models.length * 34 + 24);
+        const rows = D.models.map((m, i) => {
+          const y = 16 + i * 34;
+          const col = PALETTE[i % PALETTE.length];
+          const w = Math.max(4, m.effectivePassRate * 310);
+          return '<text x="215" y="' + (y + 11) + '" text-anchor="end" fill="var(--fg)" font-size="10.5" font-weight="600" class="mono">' + esc(m.model.slice(0, 26)) + '</text>' +
+            '<text x="215" y="' + (y + 23) + '" text-anchor="end" fill="var(--muted)" font-size="9">' + esc(m.runtime) + '</text>' +
+            '<rect x="225" y="' + (y + 4) + '" width="310" height="16" rx="4" fill="var(--surface-2)" />' +
+            '<rect x="225" y="' + (y + 4) + '" width="' + w + '" height="16" rx="4" fill="' + col + '" fill-opacity="0.85" />' +
+            '<text x="544" y="' + (y + 16) + '" fill="var(--fg)" font-size="10" font-weight="600" class="mono">' + pct(m.effectivePassRate) + ' · ' + sec(m.p50Ms) + '</text>';
+        }).join('');
+        box.innerHTML = '<svg viewBox="0 0 650 ' + H + '" style="width:100%;height:auto">' + rows + '</svg>';
+        legend.style.display = 'none';
+      }
+    }
+
+    document.getElementById('btn-frontier').addEventListener('click', () => { frontierMode = 'scatter'; renderFrontierView(); });
+    document.getElementById('btn-bars').addEventListener('click', () => { frontierMode = 'bars'; renderFrontierView(); });
+    renderFrontierView();
 
     // Model Table
     document.getElementById('model-table').innerHTML = D.models.map(m =>
