@@ -5,6 +5,7 @@ import { loadRunPlanFile, type EvalCase } from '../engine/plan.js';
 import { createMockTransport } from '../engine/adapter.js';
 import { runEvaluationPlan } from '../engine/runner.js';
 import { renderThanosHtml } from '../engine/report-html.js';
+import { renderHtmlToPdf } from '../engine/report-pdf.js';
 import { appendRunHistory, resolveSafeOutDir } from '../engine/history.js';
 
 function parseArgs(argv: string[]): {
@@ -121,12 +122,19 @@ async function main(): Promise<void> {
     mkdirSync(safeDir, { recursive: true });
     const reportPath = join(safeDir, 'run-report.json');
     const defaultHtmlPath = join(safeDir, 'thanos-report.html');
+    const defaultPdfPath = join(safeDir, 'thanos-report.pdf');
     writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\n', 'utf8');
     writeFileSync(defaultHtmlPath, renderThanosHtml(report), 'utf8');
     const historyPath = join(dirname(outDir), 'runs-history.jsonl');
     appendRunHistory(historyPath, report, safeDir);
     process.stderr.write(`[uacee] Wrote sealed report to ${reportPath}\n`);
     process.stderr.write(`[uacee] Wrote THANOS v2 HTML report to ${defaultHtmlPath}\n`);
+    const pdfResult = await renderHtmlToPdf(defaultHtmlPath, defaultPdfPath);
+    if (pdfResult.ok) {
+      process.stderr.write(`[uacee] Wrote THANOS v2 Audit PDF to ${pdfResult.pdfPath}\n`);
+    } else {
+      process.stderr.write(`[uacee] Skipped auto-PDF: ${pdfResult.reason}\n`);
+    }
     process.stderr.write(`[uacee] Appended run to ledger ${historyPath}\n`);
   }
 

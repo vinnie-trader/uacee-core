@@ -244,6 +244,14 @@ export function renderThanosHtml(report: SealedRunReport): string {
   </header>
 
   <main class="container">
+    <div id="pdf-iframe-notice" class="cmd-bar no-print" style="display:none;border-color:var(--warning);background:color-mix(in srgb, var(--warning) 10%, var(--surface))">
+      <span style="flex:1;font-size:12px">
+        <strong>Embedded preview blocks browser print dialogs.</strong>
+        Use the auto-generated <code class="mono">thanos-report.pdf</code> in your run output folder, or open <code class="mono">thanos-report.html</code> in Chrome/Safari to save as PDF.
+      </span>
+      <button type="button" class="chip" onclick="this.parentElement.style.display='none'">Dismiss</button>
+    </div>
+
     <!-- Print-Only Consolidated Executive Audit Brief Header -->
     <section id="print-brief" class="print-only card" style="margin-bottom:14px">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #0f172a;padding-bottom:8px;margin-bottom:10px">
@@ -459,6 +467,11 @@ export function renderThanosHtml(report: SealedRunReport): string {
 
     // Export Audit PDF (switches to crisp light ink for print, restores theme after)
     document.getElementById('export-pdf').addEventListener('click', () => {
+      if (window.self !== window.top) {
+        const notice = document.getElementById('pdf-iframe-notice');
+        if (notice) notice.style.display = 'flex';
+        return;
+      }
       const root = document.documentElement;
       const prevTheme = root.getAttribute('data-theme') || 'dark';
       const restore = () => {
