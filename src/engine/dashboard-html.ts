@@ -165,6 +165,7 @@ export function buildDashboardPayload(inputs: DashboardRunInput[]) {
     fromCostUsd: report.summary.from.estimatedCostUsd,
     toCostUsd: report.summary.to.estimatedCostUsd,
     evidenceDigest: report.evidenceDigest,
+    provenance: report.provenance ?? null,
     relativeHtmlPath,
     relativePdfPath: relativePdfPath ?? null,
     absoluteHtmlPath: absoluteHtmlPath ?? relativeHtmlPath,
@@ -707,9 +708,29 @@ export function renderConsolidatedDashboardHtml(inputs: DashboardRunInput[]): st
     // Runs Registry
     const pillCls = d => d === 'GO' ? 'pill-go' : d === 'NO_GO' ? 'pill-err' : 'pill-warn';
     const fileUrl = p => p && p.startsWith('/') ? 'file://' + p : p;
-    document.getElementById('runs-table').innerHTML = D.runs.map((r, idx) =>
-      '<tr><td class="mono" style="color:var(--muted)">' + esc(r.completedAt.slice(0, 16).replace('T', ' ')) + '</td>' +
-      '<td><div style="font-weight:600">' + esc(r.title) + '</div><div class="mono" style="font-size:11px;color:var(--muted)">' + esc(r.fromModel) + ' → ' + esc(r.toModel) + '</div></td>' +
+    function fmtArmProv(p) {
+      if (!p) return '';
+      const parts = [];
+      if (p.runtimeName) parts.push(p.runtimeName + (p.runtimeVersion ? ' ' + p.runtimeVersion : ''));
+      if (p.modelFormat) parts.push(p.modelFormat);
+      if (p.quantization) parts.push(p.quantization);
+      if (p.loadedContextLength) parts.push('ctx ' + p.loadedContextLength);
+      if (p.systemFingerprint) parts.push('fp:' + p.systemFingerprint);
+      return parts.join(' · ');
+    }
+    function fmtHostProv(h) {
+      if (!h) return '';
+      const osLbl = h.platform === 'darwin' && h.osVersion ? 'macOS ' + h.osVersion : h.platform + ' ' + h.osRelease;
+      return [osLbl, h.cpuModel, h.totalMemoryGb + ' GB', 'Node ' + h.nodeVersion, h.uaceeGitSha ? 'git ' + h.uaceeGitSha : '']
+        .filter(Boolean).join(' · ');
+    }
+    document.getElementById('runs-table').innerHTML = D.runs.map((r, idx) => {
+      const provBadge = r.provenance
+        ? '<div class="mono" style="font-size:10px;color:var(--primary);margin-top:2px">' +
+          esc(fmtArmProv(r.provenance.from)) + ' → ' + esc(fmtArmProv(r.provenance.to)) + '</div>'
+        : '';
+      return '<tr><td class="mono" style="color:var(--muted)">' + esc(r.completedAt.slice(0, 16).replace('T', ' ')) + '</td>' +
+      '<td><div style="font-weight:600">' + esc(r.title) + '</div><div class="mono" style="font-size:11px;color:var(--muted)">' + esc(r.fromModel) + ' → ' + esc(r.toModel) + '</div>' + provBadge + '</td>' +
       '<td class="mono">' + pct(r.toCompletion) + '</td>' +
       '<td class="mono">' + pct(r.fromCorrectness) + ' → ' + pct(r.toCorrectness) + '</td>' +
       '<td class="mono"><span style="color:var(--error)">-' + r.regressions + '</span> / <span style="color:var(--success)">+' + r.improvements + '</span></td>' +
@@ -719,16 +740,19 @@ export function renderConsolidatedDashboardHtml(inputs: DashboardRunInput[]): st
         '<button type="button" class="chip inspect-btn" data-idx="' + idx + '" style="margin-right:6px;border-color:var(--primary);color:var(--primary)">Inspect</button>' +
         '<a href="' + esc(r.relativeHtmlPath) + '" data-abs="' + esc(r.absoluteHtmlPath) + '" target="_blank" class="run-link">HTML</a>' +
         (r.relativePdfPath ? ' · <a href="' + esc(r.relativePdfPath) + '" data-abs="' + esc(r.absolutePdfPath) + '" target="_blank" class="run-link">PDF</a>' : '') +
-      '</td></tr>'
-    ).join('');
+      '</td></tr>';
+    }).join('');
 
     function openInspector(idx) {
       const r = D.runs[idx];
       if (!r) return;
       const secEl = document.getElementById('run-inspector-sec');
       document.getElementById('insp-title').textContent = r.title + ' — ' + r.decision;
+      const provSummary = r.provenance
+        ? ' · Host: ' + fmtHostProv(r.provenance.host) + ' · Runtimes: ' + fmtArmProv(r.provenance.from) + ' → ' + fmtArmProv(r.provenance.to)
+        : ' · Runtime provenance: pre-v2.0.0 run (not captured)';
       document.getElementById('insp-sub').textContent =
-        r.fromModel + ' → ' + r.toModel + ' · ' + r.decisionSummary + ' · Digest: ' + r.evidenceDigest.slice(0, 26) + '…';
+        r.fromModel + ' → ' + r.toModel + ' · ' + r.decisionSummary + ' · Digest: ' + r.evidenceDigest.slice(0, 26) + '…' + provSummary;
       document.getElementById('insp-gates').innerHTML = (r.gates || []).map(g =>
         '<span class="pill ' + (g.passed ? 'pill-go' : 'pill-err') + ' mono">' + (g.passed ? '✓ ' : '✕ ') + esc(g.label) + ': ' + esc(g.actual) + ' (' + esc(g.threshold) + ')</span>'
       ).join('');
