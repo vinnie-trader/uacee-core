@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { preflightProfile, type PreflightProbes } from '../src/validation/semantic-preflight.js';
 
 const template = JSON.parse(await readFile(new URL('../examples/evaluation-profile.template.json', import.meta.url), 'utf8'));
@@ -109,4 +112,24 @@ test('probe errors become blockers instead of unhandled rejections', async () =>
   const r = await preflightProfile(readyInput(), { ...probes(), sandbox: async () => { throw Error('internal secret'); } });
   assert.ok(has(r, 'CHECK_ERROR'));
   assert.ok(!JSON.stringify(r).includes('internal secret'));
+});
+
+test('public preflight CLI blocks a populated profile without verification adapters', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'preflight-syn-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const profile = join(dir, 'profile.json');
+  await writeFile(profile, JSON.stringify(readyInput()));
+
+  const result = spawnSync(process.execPath, ['--import', 'tsx', 'src/cli/preflight-profile.ts', profile],
+    { encoding: 'utf8', timeout: 15000 });
+  assert.equal(result.status, 2, result.stderr || result.stdout);
+  const report = JSON.parse(result.stdout) as Awaited<ReturnType<typeof preflightProfile>>;
+  assert.equal(report.schemaValid, true);
+  assert.equal(report.status, 'BLOCKED');
+  assert.equal(report.executionReady, false);
+  assert.deepEqual(report.verifiedChecks, []);
+  for (const side of ['from', 'to']) {
+    assert.ok(report.findings.some(f => f.code === 'CHECK_UNAVAILABLE' && f.severity === 'BLOCKED' &&
+      f.path === `/${side}/runtime` && f.message === `${side}.runtime verification adapter not supplied`));
+  }
 });

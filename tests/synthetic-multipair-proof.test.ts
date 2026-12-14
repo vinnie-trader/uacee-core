@@ -12,7 +12,8 @@ import { manifestDigest, reportSyntheticMultiPair, type ComparisonManifest } fro
 const base = '4ce50982134299ef1091643dee7c596c563c0512';
 const labels = { origin: 'SYNTHETIC_TEST', replacementReady: false } as const;
 
-function pair(id: string, scenario: SyntheticScenario = 'pass-pass', revision = 'v1', bothFail = false) {
+function pair(id: string, scenario: SyntheticScenario = 'pass-pass', revision = 'v1', bothFail = false,
+  toConfig: { modelId?: string; endpoint?: string } = {}) {
   const { request, syntheticPlan: plan, scriptedInputs: inputs } = createSyntheticDemoPackage(scenario, base);
   request.pairId = `PROOF-PAIR-${id}`;
   request.fixture.fixtureId = `PROOF-FIXTURE-${id}`;
@@ -22,6 +23,11 @@ function pair(id: string, scenario: SyntheticScenario = 'pass-pass', revision = 
   request.fixtureDigest = scoreExactFixture(request.fixture, inputs.from.evidence).fixtureDigest!;
   request.from.runId = inputs.from.runId = `proof-from-${id}`;
   request.to.runId = inputs.to.runId = `proof-to-${id}`;
+  Object.assign(request.to, toConfig);
+  if (toConfig.modelId) {
+    assert.ok(inputs.to.evidence.ok);
+    inputs.to.evidence.modelRequested = inputs.to.evidence.modelReturned = toConfig.modelId;
+  }
   plan.fixtureApprovalRef = plan.oracleApprovalRef = request.fixture.oracle.approvalRef;
   plan.requestDigest = plan.from.requestDigest = plan.to.requestDigest = createSyntheticRequestDigest(request);
   if (bothFail) {
@@ -140,5 +146,34 @@ test('actual replay CLI agrees with verified proof on determinate and incomplete
       assert.equal(row.state,'MATCHED');
       assert.equal(suite.matchedOnly?.deltaPercentagePoints,payload.deltaPercentagePoints);
     }
+  }
+});
+
+test('replay:multipair keeps distinct attempts but rejects mixed TO models or endpoints', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'cohort-syn-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const paths = ['manifest', 'trust', 'evidence'].map(name => join(dir, name + '.json'));
+  function replay(pairs: ReturnType<typeof pair>[], exit: number) {
+    const suite = setup(...pairs);
+    writeFileSync(paths[0], suite.json);
+    writeFileSync(paths[1], JSON.stringify({
+      manifestDigest: manifestDigest(suite.json),
+      receipts: pairs.map(p => ({ pairId: p.request.pairId, digest: p.evidence.pairDigest })),
+      exclusions: [],
+    }));
+    writeFileSync(paths[2], JSON.stringify(pairs.map(p => p.row)));
+    const result = spawnSync('npm', ['run', '--silent', 'replay:multipair', '--', ...paths],
+      { encoding: 'utf8', timeout: 15000 });
+    assert.equal(result.status, exit, result.stderr || result.stdout);
+    return JSON.parse(result.stdout);
+  }
+
+  const first = pair('A');
+  const control = replay([first, pair('B')], 0);
+  assert.deepEqual([control.planned, control.matched, control.matchedOnly.denominator], [2, 2, 2]);
+  for (const change of [{ modelId: 'SCRIPTED_ALTERNATE' }, { endpoint: 'http://127.0.0.1:4321/' }]) {
+    const alternate = pair('B', 'pass-pass', 'v1', false, change);
+    assert.equal(replay([alternate], 0).matched, 1);
+    assert.deepEqual(replay([first, alternate], 65), { ...labels, ok: false, code: 'MANIFEST_INVALID' });
   }
 });
