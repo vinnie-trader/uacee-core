@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { digestObject, type ArmConfig, type RunPlan } from './plan.js';
-import { invokeOpenAiCompatible, type InferenceTransport } from './adapter.js';
+import { invokeModel, type InferenceTransport } from './adapter.js';
 import { evaluateOracle } from './oracles.js';
 import { computeEvaluationSummary, type AttemptEvidence, type EvaluationSummary } from './stats.js';
 
@@ -38,7 +38,7 @@ function estimateCost(arm: ArmConfig, promptTokens: number, completionTokens: nu
 }
 
 export async function runEvaluationPlan(plan: RunPlan, options: RunOptions = {}): Promise<SealedRunReport> {
-  const transport = options.transport ?? invokeOpenAiCompatible;
+  const transport = options.transport ?? invokeModel;
   const mode = options.mode ?? (plan.from.provider === 'mock' || plan.to.provider === 'mock' ? 'MOCK' : 'LIVE');
   const planDigest = digestObject(plan);
   const runId = options.runId ?? randomUUID();

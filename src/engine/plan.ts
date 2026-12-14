@@ -26,7 +26,7 @@ export type ArmHardware = {
 export type ArmConfig = {
   id: string;
   label: string;
-  provider: 'openai-compatible' | 'mock';
+  provider: 'openai-compatible' | 'ollama-native' | 'mock';
   baseUrl: string;
   model: string;
   apiKeyEnv?: string;
@@ -120,11 +120,11 @@ function validateArm(arm: unknown, path: string, issues: PlanValidationIssue[]):
   }
   if (!isNonEmpty(arm.id)) issues.push({ path: `${path}.id`, message: 'Non-empty arm id required' });
   if (!isNonEmpty(arm.label)) issues.push({ path: `${path}.label`, message: 'Non-empty arm label required' });
-  if (arm.provider !== 'openai-compatible' && arm.provider !== 'mock') {
-    issues.push({ path: `${path}.provider`, message: 'Provider must be "openai-compatible" or "mock"' });
+  if (arm.provider !== 'openai-compatible' && arm.provider !== 'ollama-native' && arm.provider !== 'mock') {
+    issues.push({ path: `${path}.provider`, message: 'Provider must be "openai-compatible", "ollama-native", or "mock"' });
   }
   if (!isNonEmpty(arm.model)) issues.push({ path: `${path}.model`, message: 'Non-empty model id required' });
-  if (arm.provider === 'openai-compatible') {
+  if (arm.provider === 'openai-compatible' || arm.provider === 'ollama-native') {
     if (!isNonEmpty(arm.baseUrl)) {
       issues.push({ path: `${path}.baseUrl`, message: 'baseUrl is required for openai-compatible provider' });
     } else {

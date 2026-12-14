@@ -51,6 +51,17 @@ test('rejects remote openai-compatible endpoint unless allowRemote is explicitly
   });
   assert.equal(withThinkingOff.valid, true);
 
+  const ollamaNative = validateRunPlan({
+    ...plan,
+    to: {
+      ...plan.to,
+      provider: 'ollama-native',
+      baseUrl: 'http://127.0.0.1:11434',
+      extraBody: { think: false }
+    }
+  });
+  assert.equal(ollamaNative.valid, true);
+
   const badExtraBody = validateRunPlan({
     ...plan,
     from: { ...plan.from, extraBody: { stream: true } }

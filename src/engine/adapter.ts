@@ -56,6 +56,131 @@ function buildEndpointUrl(baseUrl: string): string {
   return `${trimmed}/v1/chat/completions`;
 }
 
+function buildOllamaChatUrl(baseUrl: string): string {
+  const trimmed = baseUrl.replace(/\/+$/, '').replace(/\/v1$/, '');
+  if (trimmed.endsWith('/api/chat')) return trimmed;
+  return `${trimmed}/api/chat`;
+}
+
+export async function invokeOllamaNative(call: InferenceCall): Promise<ModelResponse> {
+  const started = performance.now();
+  const elapsed = () => Math.round(performance.now() - started);
+  const { arm } = call;
+
+  if (!isLoopbackUrl(arm.baseUrl) && arm.allowRemote !== true) {
+    return {
+      ok: false,
+      code: 'REMOTE_NOT_ALLOWED',
+      message: `Remote endpoint ${arm.baseUrl} blocked without allowRemote: true`,
+      elapsedMs: elapsed()
+    };
+  }
+
+  const messages: Array<{ role: 'system' | 'user'; content: string }> = [];
+  const sys = call.systemPrompt ?? arm.systemPrompt;
+  if (sys && sys.trim().length > 0) {
+    messages.push({ role: 'system', content: sys });
+  }
+  messages.push({ role: 'user', content: call.prompt });
+
+  const options: Record<string, unknown> = {
+    temperature: arm.temperature,
+    num_predict: arm.maxOutputTokens
+  };
+  if (arm.seed !== undefined && arm.seed !== null) {
+    options.seed = arm.seed;
+  }
+
+  const body: Record<string, unknown> = {
+    ...(arm.extraBody ?? {}),
+    model: arm.model,
+    messages,
+    stream: false,
+    options
+  };
+
+  try {
+    const response = await fetch(buildOllamaChatUrl(arm.baseUrl), {
+      method: 'POST',
+      redirect: 'error',
+      signal: AbortSignal.timeout(arm.timeoutMs),
+      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify(body)
+    });
+
+    if (!response.ok) {
+      let detail = '';
+      try {
+        const rawErr = (await response.text()).replace(/\s+/g, ' ').trim();
+        if (rawErr) detail = ` — ${rawErr.slice(0, 240)}`;
+      } catch {
+        // ignore
+      }
+      return {
+        ok: false,
+        code: 'HTTP_ERROR',
+        httpStatus: response.status,
+        message: `HTTP ${response.status} from ${arm.baseUrl}${detail}`,
+        elapsedMs: elapsed()
+      };
+    }
+
+    const rawText = await response.text();
+    if (Buffer.byteLength(rawText, 'utf8') > MAX_RESPONSE_BYTES) {
+      return { ok: false, code: 'RESPONSE_TOO_LARGE', message: `Response exceeded ${MAX_RESPONSE_BYTES} bytes`, elapsedMs: elapsed() };
+    }
+
+    let data: Record<string, unknown>;
+    try {
+      const parsed = JSON.parse(rawText);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('root');
+      data = parsed as Record<string, unknown>;
+    } catch {
+      return { ok: false, code: 'RESPONSE_INVALID', message: 'Response is not valid JSON', elapsedMs: elapsed() };
+    }
+
+    const doneReason = data.done_reason;
+    if (doneReason === 'length') {
+      return { ok: false, code: 'INCOMPLETE_GENERATION', message: 'Generation hit num_predict cap (done_reason=length)', elapsedMs: elapsed() };
+    }
+    if (doneReason !== 'stop') {
+      return { ok: false, code: 'COMPLETION_UNVERIFIED', message: `Unexpected done_reason: ${String(doneReason)}`, elapsedMs: elapsed() };
+    }
+
+    const message = data.message as Record<string, unknown> | null;
+    if (!message || typeof message.content !== 'string') {
+      return { ok: false, code: 'RESPONSE_INVALID', message: 'Missing assistant message content', elapsedMs: elapsed() };
+    }
+
+    const promptTokens = safeCount(data.prompt_eval_count);
+    const completionTokens = safeCount(data.eval_count);
+    const usage: ChatUsage = {};
+    if (promptTokens !== undefined) usage.promptTokens = promptTokens;
+    if (completionTokens !== undefined) usage.completionTokens = completionTokens;
+    if (promptTokens !== undefined && completionTokens !== undefined) usage.totalTokens = promptTokens + completionTokens;
+
+    return {
+      ok: true,
+      modelRequested: arm.model,
+      modelReturned: typeof data.model === 'string' && data.model.trim() ? data.model : arm.model,
+      text: message.content,
+      finishReason: 'stop',
+      elapsedMs: elapsed(),
+      usage
+    };
+  } catch (error) {
+    if (error instanceof Error && (error.name === 'TimeoutError' || error.name === 'AbortError')) {
+      return { ok: false, code: 'REQUEST_TIMEOUT', message: `Request timed out after ${arm.timeoutMs} ms`, elapsedMs: elapsed() };
+    }
+    return { ok: false, code: 'REQUEST_UNAVAILABLE', message: error instanceof Error ? error.message : 'Network request failed', elapsedMs: elapsed() };
+  }
+}
+
+export async function invokeModel(call: InferenceCall): Promise<ModelResponse> {
+  if (call.arm.provider === 'ollama-native') return invokeOllamaNative(call);
+  return invokeOpenAiCompatible(call);
+}
+
 export async function invokeOpenAiCompatible(call: InferenceCall): Promise<ModelResponse> {
   const started = performance.now();
   const elapsed = () => Math.round(performance.now() - started);
