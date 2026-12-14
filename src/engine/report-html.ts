@@ -61,23 +61,21 @@ export function renderThanosHtml(report: SealedRunReport): string {
       --border: #cbd5e1;
       --border-strong: #64748b;
       --fg: #0f172a;
-      --muted: #334155;
-      --primary: #1d4ed8;
+      --muted: #475569;
+      --primary: #2563eb;
       --primary-fg: #ffffff;
-      --success: #047857;
-      --warning: #b45309;
-      --error: #b91c1c;
-      --c1: #1d4ed8;
-      --c2: #047857;
-      --c3: #6d28d9;
-      --c4: #b45309;
+      --success: #059669;
+      --warning: #d97706;
+      --error: #dc2626;
+      --c1: #2563eb;
+      --c2: #059669;
+      --c3: #7c3aed;
+      --c4: #d97706;
       --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
     }
     svg text {
-      paint-order: stroke;
-      stroke: var(--surface);
-      stroke-width: 2.5px;
-      stroke-linejoin: round;
+      stroke: none;
+      text-rendering: geometricPrecision;
     }
     * { box-sizing: border-box; }
     body {
@@ -719,7 +717,7 @@ export function renderThanosHtml(report: SealedRunReport): string {
         const hh = Math.max(16, r.h);
         const midY = (r.yL + r.yR) / 2 + hh / 2;
         return '<path data-flow="' + r.id + '" class="svg-hit" d="M 86,' + r.yL + ' C 210,' + r.yL + ' 240,' + r.yR + ' 364,' + r.yR +
-          ' L 364,' + (r.yR + hh) + ' C 240,' + (r.yR + hh) + ' 210,' + (r.yL + hh) + ' 86,' + (r.yL + hh) + ' Z" fill="' + r.col + '" fill-opacity="0.35" stroke="' + r.col + '" stroke-width="1" />' +
+          ' L 364,' + (r.yR + hh) + ' C 240,' + (r.yR + hh) + ' 210,' + (r.yL + hh) + ' 86,' + (r.yL + hh) + ' Z" fill="' + r.col + '" fill-opacity="0.22" stroke="' + r.col + '" stroke-width="1" />' +
           '<text x="225" y="' + (midY + 4) + '" text-anchor="middle" fill="var(--fg)" font-size="11" font-weight="600" pointer-events="none">' + r.label + '</text>';
       }).join('');
 
