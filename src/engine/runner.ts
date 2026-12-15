@@ -23,6 +23,7 @@ export type RunReportBody = {
   planId: string;
   title: string;
   planDigest: string;
+  fromBaselineDigest?: string;
   startedAt: string;
   completedAt: string;
   mode: 'LIVE' | 'MOCK';
@@ -48,27 +49,60 @@ export type RunOptions = {
   onAttemptComplete?: (attempt: AttemptEvidence, index: number, total: number) => void;
 };
 
-function validateReusableBaseline(plan: RunPlan, prior: SealedRunReport): AttemptEvidence[] {
+export function computeFromBaselineDigest(plan: RunPlan, mode: 'LIVE' | 'MOCK'): string {
+  return digestObject({
+    mode,
+    repetitions: plan.execution.repetitions,
+    from: {
+      provider: plan.from.provider,
+      model: plan.from.model,
+      temperature: plan.from.temperature,
+      maxOutputTokens: plan.from.maxOutputTokens,
+      seed: plan.from.seed ?? null,
+      systemPrompt: plan.from.systemPrompt ?? null,
+      extraBody: plan.from.extraBody ?? null
+    },
+    cases: plan.cases
+  });
+}
+
+function validateReusableBaseline(plan: RunPlan, mode: 'LIVE' | 'MOCK', prior: SealedRunReport): AttemptEvidence[] {
   if (!verifyRunReportIntegrity(prior)) {
     throw new Error(`Cannot reuse FROM baseline: prior report ${prior.runId} failed SHA-256 integrity verification.`);
   }
-  if (prior.from.model !== plan.from.model) {
+  if (prior.mode !== mode) {
+    throw new Error(`Cannot reuse FROM baseline: mode mismatch (prior is "${prior.mode}", current run is "${mode}").`);
+  }
+  const expectedDigest = computeFromBaselineDigest(plan, mode);
+  if (prior.fromBaselineDigest && prior.fromBaselineDigest !== expectedDigest) {
     throw new Error(
-      `Cannot reuse FROM baseline: model mismatch (prior "${prior.from.model}" vs plan "${plan.from.model}").`
+      `Cannot reuse FROM baseline: fromBaselineDigest mismatch (cases, oracles, repetitions, or FROM inference settings changed).`
+    );
+  }
+  if (prior.from.model !== plan.from.model || prior.from.maxOutputTokens !== plan.from.maxOutputTokens || prior.from.temperature !== plan.from.temperature) {
+    throw new Error(
+      `Cannot reuse FROM baseline: FROM arm config mismatch (model/maxOutputTokens/temperature differ).`
     );
   }
   const fromAttempts = prior.attempts.filter(a => a.armRole === 'from');
-  const expectedSlots = plan.cases.length * plan.execution.repetitions;
-  if (fromAttempts.length !== expectedSlots) {
+  const expectedSlots = new Set<string>();
+  for (let repeat = 1; repeat <= plan.execution.repetitions; repeat++) {
+    for (const c of plan.cases) {
+      expectedSlots.add(`${c.id}::${repeat}`);
+    }
+  }
+  if (fromAttempts.length !== expectedSlots.size) {
     throw new Error(
-      `Cannot reuse FROM baseline: slot count mismatch (prior has ${fromAttempts.length} FROM attempts, plan expects ${expectedSlots}).`
+      `Cannot reuse FROM baseline: slot count mismatch (prior has ${fromAttempts.length} FROM attempts, plan expects ${expectedSlots.size}).`
     );
   }
-  const expectedCaseIds = new Set(plan.cases.map(c => c.id));
+  const seenSlots = new Set<string>();
   for (const a of fromAttempts) {
-    if (!expectedCaseIds.has(a.caseId)) {
-      throw new Error(`Cannot reuse FROM baseline: case "${a.caseId}" in prior report is not in current plan.`);
+    const key = `${a.caseId}::${a.repeat}`;
+    if (!expectedSlots.has(key) || seenSlots.has(key)) {
+      throw new Error(`Cannot reuse FROM baseline: missing or duplicate (caseId, repeat) slot "${key}".`);
     }
+    seenSlots.add(key);
   }
   return fromAttempts.map(a => ({ ...a }));
 }
@@ -101,7 +135,7 @@ export async function runEvaluationPlan(plan: RunPlan, options: RunOptions = {})
 
   if (options.reuseFromReport) {
     const prior = options.reuseFromReport;
-    const cachedAttempts = validateReusableBaseline(plan, prior);
+    const cachedAttempts = validateReusableBaseline(plan, mode, prior);
     reusedFrom = {
       sourceRunId: prior.runId,
       sourceCompletedAt: prior.completedAt,
@@ -203,6 +237,7 @@ export async function runEvaluationPlan(plan: RunPlan, options: RunOptions = {})
     planId: plan.planId,
     title: plan.title,
     planDigest,
+    fromBaselineDigest: computeFromBaselineDigest(plan, mode),
     startedAt,
     completedAt,
     mode,

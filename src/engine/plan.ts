@@ -7,7 +7,13 @@ export type OracleSpec =
   | { kind: 'regex'; pattern: string; flags?: string }
   | { kind: 'json-schema'; schema: Record<string, unknown>; extractCodeFence?: boolean }
   | { kind: 'command'; command: string[]; stdinMode?: 'response' | 'extract-code'; timeoutMs?: number }
-  | { kind: 'git-patch'; files: Record<string, string>; testCommand: string[]; timeoutMs?: number };
+  | {
+      kind: 'git-patch';
+      files: Record<string, string>;
+      editablePaths?: string[];
+      testCommand: string[];
+      timeoutMs?: number;
+    };
 
 export type EvalCase = {
   id: string;
@@ -81,8 +87,18 @@ export type LoadedPlan = {
 };
 
 export function canonicalJson(value: unknown): string {
-  if (value === null || typeof value !== 'object') return JSON.stringify(value);
-  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  if (value === null) return 'null';
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) return 'null';
+    return JSON.stringify(value);
+  }
+  if (typeof value !== 'object') return JSON.stringify(value);
+  if (typeof (value as { toJSON?: unknown }).toJSON === 'function') {
+    return canonicalJson((value as { toJSON: () => unknown }).toJSON());
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map(v => (v === undefined ? 'null' : canonicalJson(v))).join(',')}]`;
+  }
   const obj = value as Record<string, unknown>;
   const keys = Object.keys(obj).filter(k => obj[k] !== undefined).sort();
   return `{${keys.map(k => `${JSON.stringify(k)}:${canonicalJson(obj[k])}`).join(',')}}`;
@@ -110,7 +126,10 @@ export function isLoopbackUrl(rawUrl: string): boolean {
     const parsed = new URL(rawUrl);
     return (
       (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
-      (parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost' || parsed.hostname === '::1')
+      (parsed.hostname === '127.0.0.1' ||
+        parsed.hostname === 'localhost' ||
+        parsed.hostname === '::1' ||
+        parsed.hostname === '[::1]')
     );
   } catch {
     return false;
@@ -136,11 +155,18 @@ function validateArm(arm: unknown, path: string, issues: PlanValidationIssue[]):
         const u = new URL(arm.baseUrl);
         if (u.protocol !== 'http:' && u.protocol !== 'https:') {
           issues.push({ path: `${path}.baseUrl`, message: 'baseUrl must use http: or https:' });
-        } else if (!isLoopbackUrl(arm.baseUrl) && arm.allowRemote !== true) {
-          issues.push({
-            path: `${path}.allowRemote`,
-            message: 'Non-loopback endpoint requires explicit allowRemote: true'
-          });
+        } else if (u.username || u.password) {
+          issues.push({ path: `${path}.baseUrl`, message: 'Embedded URL credentials are not permitted' });
+        } else if (!isLoopbackUrl(arm.baseUrl)) {
+          if (arm.allowRemote !== true) {
+            issues.push({
+              path: `${path}.allowRemote`,
+              message: 'Non-loopback endpoint requires explicit allowRemote: true'
+            });
+          }
+          if (u.protocol !== 'https:') {
+            issues.push({ path: `${path}.baseUrl`, message: 'Remote baseUrl must use https://' });
+          }
         }
       } catch {
         issues.push({ path: `${path}.baseUrl`, message: 'baseUrl is not a valid URL' });
@@ -264,6 +290,15 @@ export function validateRunPlan(input: unknown): { valid: true; plan: RunPlan } 
     }
     if (input.gates.maxCorrectnessDrop !== undefined && !isRate(input.gates.maxCorrectnessDrop)) {
       issues.push({ path: 'gates.maxCorrectnessDrop', message: 'maxCorrectnessDrop must be in [0, 1]' });
+    }
+    if (input.gates.equivalenceMargin !== undefined && (!isRate(input.gates.equivalenceMargin) || input.gates.equivalenceMargin <= 0)) {
+      issues.push({ path: 'gates.equivalenceMargin', message: 'equivalenceMargin must be in (0, 1]' });
+    }
+    if (input.gates.minRepeatabilityRate !== undefined && !isRate(input.gates.minRepeatabilityRate)) {
+      issues.push({ path: 'gates.minRepeatabilityRate', message: 'minRepeatabilityRate must be in [0, 1]' });
+    }
+    if (input.gates.zeroSecurityRegressions !== undefined && typeof input.gates.zeroSecurityRegressions !== 'boolean') {
+      issues.push({ path: 'gates.zeroSecurityRegressions', message: 'zeroSecurityRegressions must be a boolean' });
     }
     if (input.gates.maxP95LatencyMs !== undefined && (typeof input.gates.maxP95LatencyMs !== 'number' || input.gates.maxP95LatencyMs <= 0)) {
       issues.push({ path: 'gates.maxP95LatencyMs', message: 'maxP95LatencyMs must be > 0' });

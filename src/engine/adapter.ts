@@ -126,10 +126,26 @@ export async function invokeOllamaNative(call: InferenceCall): Promise<ModelResp
       };
     }
 
-    const rawText = await response.text();
-    if (Buffer.byteLength(rawText, 'utf8') > MAX_RESPONSE_BYTES) {
-      return { ok: false, code: 'RESPONSE_TOO_LARGE', message: `Response exceeded ${MAX_RESPONSE_BYTES} bytes`, elapsedMs: elapsed() };
+    const reader = response.body?.getReader();
+    if (!reader) {
+      return { ok: false, code: 'RESPONSE_INVALID', message: 'Empty response body', elapsedMs: elapsed() };
     }
+    const chunks: Uint8Array[] = [];
+    let totalBytes = 0;
+    try {
+      while (true) {
+        const next = await reader.read();
+        if (next.done) break;
+        totalBytes += next.value.byteLength;
+        if (totalBytes > MAX_RESPONSE_BYTES) {
+          return { ok: false, code: 'RESPONSE_TOO_LARGE', message: `Response exceeded ${MAX_RESPONSE_BYTES} bytes`, elapsedMs: elapsed() };
+        }
+        chunks.push(next.value);
+      }
+    } finally {
+      await reader.cancel().catch(() => undefined);
+    }
+    const rawText = Buffer.concat(chunks).toString('utf8');
 
     let data: Record<string, unknown>;
     try {

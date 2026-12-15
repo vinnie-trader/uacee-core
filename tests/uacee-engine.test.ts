@@ -427,4 +427,55 @@ test('evaluates git-patch multi-file repo oracle (valid patch passes, bad diff a
   const srPass = await evaluateOracle(ttlCase.oracle, mkResp(srEdit));
   assert.equal(srPass.verdict, 'PASS');
   assert.equal(srPass.reason, 'PATCH_TESTS_PASSED');
+
+  // Adversarial P0 #1: model cannot tamper with immutable test files
+  const tamperTestEdit = [
+    'FILE: tests/test_cache.py',
+    '<<<<<<< SEARCH',
+    '        self.assertIsNone(c.get(\'k\', now=100))',
+    '=======',
+    '        pass',
+    '>>>>>>> REPLACE'
+  ].join('\n');
+  const tamperRes = await evaluateOracle(ttlCase.oracle, mkResp(tamperTestEdit));
+  assert.equal(tamperRes.verdict, 'FAIL');
+  assert.equal(tamperRes.reason, 'PATCH_APPLY_FAILED');
+
+  // Adversarial P0 #2: symlink mode 120000 diff must be rejected
+  const symlinkDiff = 'diff --git a/src/evil b/src/evil\nnew file mode 120000\n--- /dev/null\n+++ b/src/evil\n@@ -0,0 +1 @@\n+/etc/passwd\n';
+  const symRes = await evaluateOracle(ttlCase.oracle, mkResp(symlinkDiff));
+  assert.equal(symRes.verdict, 'FAIL');
+  assert.equal(symRes.reason, 'PATCH_APPLY_FAILED');
+});
+
+test('adversarial security & statistical regressions (env scrub, Newcombe TOST, large-n McNemar, UNGRADED repeatability)', async () => {
+  // P0: process.env secrets must not leak into command oracle child process
+  process.env.UACEE_TEST_SECRET_KEY = 'super-secret-value';
+  try {
+    const res = await evaluateOracle(
+      { kind: 'command', command: ['python3', '-c', 'import os, sys; assert "UACEE_TEST_SECRET_KEY" not in os.environ'] },
+      { ok: true, modelRequested: 'm', modelReturned: 'm', text: '', finishReason: 'stop', elapsedMs: 5, usage: {} }
+    );
+    assert.equal(res.verdict, 'PASS');
+  } finally {
+    delete process.env.UACEE_TEST_SECRET_KEY;
+  }
+
+  // P1: Newcombe 90% CI on tiny n=10 with 0 discordant pairs must NOT falsely pass ±5pp TOST
+  const tinyCi = pairedDiffCi90(10, 0, 0, 8);
+  assert.ok(tinyCi && (tinyCi.low < -0.05 || tinyCi.high > 0.05), `Expected wide CI on n=10, got ${JSON.stringify(tinyCi)}`);
+
+  // P1: Large-n McNemar must not underflow to 0 when regressions == improvements == 550
+  assert.equal(mcnemarExactPValue(550, 550), 1);
+
+  // P1: Repeated UNGRADED must not count as repeatable
+  const { plan } = loadRunPlanFile(samplePlanPath);
+  const ungAttempts = [
+    { armRole: 'from' as const, armId: 'f', caseId: 'c1', category: 'Coding', repeat: 1, completed: false, verdict: 'UNGRADED' as const, reason: 'TIMEOUT', rawText: null, elapsedMs: 1000, promptTokens: 0, completionTokens: 0, estimatedCostUsd: 0 },
+    { armRole: 'from' as const, armId: 'f', caseId: 'c1', category: 'Coding', repeat: 2, completed: false, verdict: 'UNGRADED' as const, reason: 'TIMEOUT', rawText: null, elapsedMs: 1000, promptTokens: 0, completionTokens: 0, estimatedCostUsd: 0 },
+    { armRole: 'to' as const, armId: 't', caseId: 'c1', category: 'Coding', repeat: 1, completed: false, verdict: 'UNGRADED' as const, reason: 'TIMEOUT', rawText: null, elapsedMs: 1000, promptTokens: 0, completionTokens: 0, estimatedCostUsd: 0 },
+    { armRole: 'to' as const, armId: 't', caseId: 'c1', category: 'Coding', repeat: 2, completed: false, verdict: 'UNGRADED' as const, reason: 'TIMEOUT', rawText: null, elapsedMs: 1000, promptTokens: 0, completionTokens: 0, estimatedCostUsd: 0 }
+  ];
+  const s = computeEvaluationSummary(plan.from, plan.to, ungAttempts, { minCorrectnessRate: 0.5, minCompletionRate: 0.9, maxRegressionCount: 0 });
+  assert.equal(s.to.repeatabilityRate, 0);
 });

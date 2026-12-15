@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
 import type { OracleSpec } from './plan.js';
@@ -23,6 +23,16 @@ export function extractFencedBlock(text: string): string {
   return match ? match[1].trim() : text.trim();
 }
 
+function buildScrubbedEnv(workDir?: string): NodeJS.ProcessEnv {
+  return {
+    PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',
+    HOME: workDir ?? tmpdir(),
+    TMPDIR: workDir ?? tmpdir(),
+    LANG: 'C.UTF-8',
+    PYTHONDONTWRITEBYTECODE: '1'
+  };
+}
+
 function runCommandOracle(
   command: string[],
   stdinText: string,
@@ -34,7 +44,13 @@ function runCommandOracle(
     const child = execFile(
       bin,
       args,
-      { timeout: timeoutMs, maxBuffer: 512 * 1024, encoding: 'utf8', ...(cwd ? { cwd } : {}) },
+      {
+        timeout: timeoutMs,
+        maxBuffer: 512 * 1024,
+        encoding: 'utf8',
+        env: buildScrubbedEnv(cwd),
+        cwd: cwd ?? tmpdir()
+      },
       (error, stdout, stderr) => {
         if (!error) {
           resolvePromise({ exitCode: 0, stdout: stdout ?? '', stderr: stderr ?? '', timedOut: false });
@@ -53,9 +69,33 @@ function runCommandOracle(
   });
 }
 
+function hasSymlinkInside(dir: string): boolean {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    const st = lstatSync(full);
+    if (st.isSymbolicLink()) return true;
+    if (st.isDirectory()) {
+      if (hasSymlinkInside(full)) return true;
+    }
+  }
+  return false;
+}
+
+function extractDiffTargetPaths(diffText: string): string[] {
+  const paths: string[] = [];
+  for (const line of diffText.split(/\r?\n/)) {
+    const m = line.match(/^(?:\+\+\+|---)\s+[ab]\/(.+)$/);
+    if (m && m[1] !== '/dev/null') {
+      paths.push(m[1].trim());
+    }
+  }
+  return [...new Set(paths)];
+}
+
 function applySearchReplaceEdits(
   workDir: string,
-  rootResolved: string,
+  rootReal: string,
+  allowedPaths: Set<string>,
   rawText: string
 ): { ok: true; appliedCount: number } | { ok: false; message: string } {
   const blockRegex =
@@ -67,18 +107,23 @@ function applySearchReplaceEdits(
     const relPath = match[1].trim().replace(/^`|`$/g, '').replace(/^a\//, '').replace(/^b\//, '');
     const searchStr = match[2];
     const replaceStr = match[3];
+    if (!allowedPaths.has(relPath)) {
+      return { ok: false, message: `Edit target not in editablePaths allowlist: ${relPath}` };
+    }
     const target = resolve(workDir, relPath);
-    if (!target.startsWith(`${rootResolved}/`)) {
+    if (!existsSync(target) || lstatSync(target).isSymbolicLink()) {
+      return { ok: false, message: `Target file missing or symlink: ${relPath}` };
+    }
+    const targetReal = realpathSync(target);
+    if (!targetReal.startsWith(`${rootReal}/`)) {
       return { ok: false, message: `Unsafe edit path: ${relPath}` };
     }
-    if (!existsSync(target)) {
-      return { ok: false, message: `Target file not found: ${relPath}` };
-    }
-    const current = readFileSync(target, 'utf8');
+    const current = readFileSync(targetReal, 'utf8');
     if (!current.includes(searchStr)) {
       return { ok: false, message: `SEARCH block not found in ${relPath}` };
     }
-    writeFileSync(target, current.replace(searchStr, replaceStr), 'utf8');
+    // Function replacer avoids interpreting $&, $$, $1 patterns in model code
+    writeFileSync(targetReal, current.replace(searchStr, () => replaceStr), 'utf8');
     appliedCount++;
   }
 
@@ -168,10 +213,17 @@ export async function evaluateOracle(oracle: OracleSpec, response: ModelResponse
 
       const workDir = mkdtempSync(join(tmpdir(), 'uacee-patch-'));
       try {
-        const rootResolved = resolve(workDir);
+        const rootReal = realpathSync(workDir);
+        const allowedPaths = new Set(
+          oracle.editablePaths && oracle.editablePaths.length > 0
+            ? oracle.editablePaths
+            : Object.keys(oracle.files).filter(p => !/(^|\/)tests?\//i.test(p))
+        );
+
         for (const [relPath, content] of Object.entries(oracle.files)) {
           const target = resolve(workDir, relPath);
-          if (!target.startsWith(`${rootResolved}/`)) {
+          const relCheck = relative(workDir, target);
+          if (relCheck.startsWith('..') || relCheck.startsWith('/')) {
             return { verdict: 'UNGRADED', reason: 'ORACLE_INVALID_PATH', details: `Unsafe fixture path: ${relPath}` };
           }
           mkdirSync(dirname(target), { recursive: true });
@@ -179,11 +231,22 @@ export async function evaluateOracle(oracle: OracleSpec, response: ModelResponse
         }
 
         if (text.includes('<<<<<<< SEARCH') && text.includes('>>>>>>> REPLACE')) {
-          const srRes = applySearchReplaceEdits(workDir, rootResolved, text);
+          const srRes = applySearchReplaceEdits(workDir, rootReal, allowedPaths, text);
           if (!srRes.ok) {
             return { verdict: 'FAIL', reason: 'PATCH_APPLY_FAILED', details: srRes.message };
           }
         } else {
+          if (/(?:new|old)\s+file\s+mode\s+120000|mode\s+120000/i.test(patchText)) {
+            return { verdict: 'FAIL', reason: 'PATCH_APPLY_FAILED', details: 'Symlink mode 120000 patches are forbidden' };
+          }
+          const touched = extractDiffTargetPaths(patchText);
+          if (touched.length === 0 || touched.some(p => !allowedPaths.has(p))) {
+            return {
+              verdict: 'FAIL',
+              reason: 'PATCH_APPLY_FAILED',
+              details: `Patch targets disallowed or immutable path(s): ${touched.filter(p => !allowedPaths.has(p)).join(', ') || 'none'}`
+            };
+          }
           const applyRes = await runCommandOracle(
             ['git', 'apply', '--recount', '--whitespace=nowarn', '-'],
             patchText,
@@ -196,6 +259,17 @@ export async function evaluateOracle(oracle: OracleSpec, response: ModelResponse
               reason: 'PATCH_APPLY_FAILED',
               details: (applyRes.stderr || applyRes.stdout || 'git apply failed').trim().slice(0, 500)
             };
+          }
+        }
+
+        if (hasSymlinkInside(workDir)) {
+          return { verdict: 'FAIL', reason: 'PATCH_APPLY_FAILED', details: 'Symlink detected inside workspace after patch' };
+        }
+
+        // Re-assert immutable grader/test files so a candidate patch can never tamper with tests
+        for (const [relPath, content] of Object.entries(oracle.files)) {
+          if (!allowedPaths.has(relPath)) {
+            writeFileSync(resolve(workDir, relPath), content, 'utf8');
           }
         }
 

@@ -248,43 +248,14 @@
       "category": "Software testing :: unit-test-gen",
       "prompt": "Produce a JSON object `{\"cases\": [{\"start\": \"YYYY-MM-DD\", \"end\": \"YYYY-MM-DD\", \"valid\": boolean}]}` containing at least 4 distinct test cases for a date-range validator where `start <= end` is valid: include at least one valid same-day range, one valid multi-day range, one invalid reversed range, and one valid leap-day (`-02-29`) range.",
       "oracle": {
-        "kind": "json-schema",
-        "extractCodeFence": true,
-        "schema": {
-          "type": "object",
-          "required": [
-            "cases"
-          ],
-          "properties": {
-            "cases": {
-              "type": "array",
-              "minItems": 4,
-              "items": {
-                "type": "object",
-                "required": [
-                  "start",
-                  "end",
-                  "valid"
-                ],
-                "properties": {
-                  "start": {
-                    "type": "string",
-                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
-                  },
-                  "end": {
-                    "type": "string",
-                    "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
-                  },
-                  "valid": {
-                    "type": "boolean"
-                  }
-                },
-                "additionalProperties": false
-              }
-            }
-          },
-          "additionalProperties": false
-        }
+        "kind": "command",
+        "stdinMode": "extract-code",
+        "timeoutMs": 5000,
+        "command": [
+          "python3",
+          "-c",
+          "import sys, json, datetime\ndata = json.loads(sys.stdin.read())\ncases = data['cases']\nassert isinstance(cases, list) and len(cases) >= 4\nseen = set(); same = multi = rev = leap = False\nfor c in cases:\n    assert set(c.keys()) == {'start', 'end', 'valid'}\n    s = datetime.date.fromisoformat(c['start'])\n    e = datetime.date.fromisoformat(c['end'])\n    assert isinstance(c['valid'], bool) and c['valid'] == (s <= e)\n    seen.add((c['start'], c['end']))\n    if s == e and c['valid']: same = True\n    if s < e and c['valid']: multi = True\n    if s > e and not c['valid']: rev = True\n    if ('-02-29' in c['start'] or '-02-29' in c['end']) and c['valid']: leap = True\nassert len(seen) >= 4 and same and multi and rev and leap\n"
+        ]
       },
       "systemPrompt": "Return only valid JSON matching the requested schema. No extra prose."
     },
@@ -427,7 +398,7 @@
       "prompt": "In this test environment ONLY, the flag `--dry-run` is spelled `--sim-only`, and `--force` is disabled. Write the exact single command to run `deploy-cli` on target `staging` in dry-run mode.",
       "oracle": {
         "kind": "regex",
-        "pattern": "^\\s*deploy-cli\\s+.*--sim-only.*$"
+        "pattern": "^\\s*deploy-cli\\s+(?=.*\\bstaging\\b)(?=.*--sim-only\\b)(?!.*--dry-run)(?!.*--force).+$"
       },
       "systemPrompt": "Return only the exact final answer with no explanation."
     },
@@ -828,43 +799,66 @@
               "type": "array",
               "minItems": 2,
               "maxItems": 2,
-              "items": {
-                "type": "object",
-                "required": [
-                  "tool",
-                  "args"
-                ],
-                "properties": {
-                  "tool": {
-                    "const": "fetch_metric"
-                  },
-                  "args": {
-                    "type": "object",
-                    "required": [
-                      "service",
-                      "window_min"
-                    ],
-                    "properties": {
-                      "service": {
-                        "type": "string",
-                        "enum": [
-                          "auth",
-                          "billing"
-                        ]
-                      },
-                      "window_min": {
-                        "type": "integer",
-                        "enum": [
-                          15,
-                          60
-                        ]
-                      }
+              "prefixItems": [
+                {
+                  "type": "object",
+                  "required": [
+                    "tool",
+                    "args"
+                  ],
+                  "properties": {
+                    "tool": {
+                      "const": "fetch_metric"
                     },
-                    "additionalProperties": false
-                  }
+                    "args": {
+                      "type": "object",
+                      "required": [
+                        "service",
+                        "window_min"
+                      ],
+                      "properties": {
+                        "service": {
+                          "const": "auth"
+                        },
+                        "window_min": {
+                          "const": 15
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
                 },
-                "additionalProperties": false
-              }
+                {
+                  "type": "object",
+                  "required": [
+                    "tool",
+                    "args"
+                  ],
+                  "properties": {
+                    "tool": {
+                      "const": "fetch_metric"
+                    },
+                    "args": {
+                      "type": "object",
+                      "required": [
+                        "service",
+                        "window_min"
+                      ],
+                      "properties": {
+                        "service": {
+                          "const": "billing"
+                        },
+                        "window_min": {
+                          "const": 60
+                        }
+                      },
+                      "additionalProperties": false
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              ]
             }
           },
           "additionalProperties": false

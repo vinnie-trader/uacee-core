@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
+import { fileURLToPath } from 'node:url';
 import { isLoopbackUrl, type ArmConfig } from './plan.js';
 
 export type HostEnvironment = {
@@ -36,11 +37,12 @@ export type RunProvenance = {
   to: ArmRuntimeProvenance;
 };
 
-function safeExec(file: string, args: string[], timeoutMs = 1500): string | undefined {
+function safeExec(file: string, args: string[], timeoutMs = 1500, cwd?: string): string | undefined {
   try {
     const out = execFileSync(file, args, {
       encoding: 'utf8',
       timeout: timeoutMs,
+      ...(cwd ? { cwd } : {}),
       stdio: ['ignore', 'pipe', 'ignore']
     }).trim();
     return out.length > 0 ? out : undefined;
@@ -49,12 +51,14 @@ function safeExec(file: string, args: string[], timeoutMs = 1500): string | unde
   }
 }
 
+const ENGINE_REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url));
+
 export function captureHostEnvironment(): HostEnvironment {
   const cpus = os.cpus();
   const cpuModel = cpus[0]?.model?.trim() || 'unknown';
   const totalMemoryGb = Math.round((os.totalmem() / (1024 ** 3)) * 10) / 10;
   const osVersion = process.platform === 'darwin' ? safeExec('sw_vers', ['-productVersion']) : undefined;
-  const uaceeGitSha = safeExec('git', ['rev-parse', '--short', 'HEAD']);
+  const uaceeGitSha = safeExec('git', ['rev-parse', '--short', 'HEAD'], 1500, ENGINE_REPO_ROOT);
 
   return {
     platform: process.platform,

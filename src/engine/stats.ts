@@ -114,31 +114,68 @@ export function wilsonCi95(passed: number, total: number): ConfidenceInterval | 
   };
 }
 
+function wilsonBounds(passed: number, total: number, z: number): { low: number; high: number } {
+  const p = passed / total;
+  const z2 = z * z;
+  const denom = 1 + z2 / total;
+  const center = (p + z2 / (2 * total)) / denom;
+  const margin = (z * Math.sqrt((p * (1 - p) + z2 / (4 * total)) / total)) / denom;
+  return {
+    low: Math.max(0, center - margin),
+    high: Math.min(1, center + margin)
+  };
+}
+
 /**
- * RP-018: Paired two-sided 90% confidence interval for (TO - FROM) correctness difference
- * (equivalent to Two One-Sided Tests at alpha = 0.05).
+ * RP-018: Newcombe (1998) hybrid Wilson score two-sided 90% confidence interval
+ * for paired binary proportion difference (TO - FROM), equivalent to TOST at alpha = 0.05.
+ * Properly wide on small n (never falsely passes TOST when b = c = 0 on n = 10).
  */
 export function pairedDiffCi90(
   gradedPairs: number,
   regressions: number,
-  improvements: number
+  improvements: number,
+  bothPass?: number
 ): ConfidenceInterval | null {
   if (gradedPairs <= 0) return null;
   const z90 = 1.6448536269514722;
-  const diff = (improvements - regressions) / gradedPairs;
-  const discordantRate = (improvements + regressions) / gradedPairs;
-  const variance = Math.max(0, discordantRate - diff * diff);
-  const se = Math.sqrt(variance / gradedPairs);
-  // Continuity correction of 1 / (2 * n) prevents zero-width CI on tiny n with 0 discordant pairs
-  const cc = 0.5 / gradedPairs;
-  const halfWidth = z90 * se + cc;
+  const n = gradedPairs;
+  const b = regressions; // FROM=PASS, TO=FAIL
+  const c = improvements; // FROM=FAIL, TO=PASS
+  const a = bothPass !== undefined ? bothPass : Math.max(0, n - b - c);
+  const d = Math.max(0, n - a - b - c);
+
+  const pFrom = (a + b) / n;
+  const pTo = (a + c) / n;
+  const diff = pTo - pFrom;
+
+  const wFrom = wilsonBounds(a + b, n, z90);
+  const wTo = wilsonBounds(a + c, n, z90);
+
+  // Paired correlation phi with Newcombe (1998) continuity adjustment when marginals are non-degenerate
+  const denomPhi = Math.sqrt((a + b) * (c + d) * (a + c) * (b + d));
+  let phi = 0;
+  if (denomPhi > 0) {
+    const rawNum = a * d - b * c;
+    const adjNum = rawNum > 0 ? Math.max(0, rawNum - n / 2) : rawNum;
+    phi = Math.max(-1, Math.min(1, adjNum / denomPhi));
+  }
+
+  const dLFrom = pFrom - wFrom.low;
+  const dUFrom = wFrom.high - pFrom;
+  const dLTo = pTo - wTo.low;
+  const dUTo = wTo.high - pTo;
+
+  const deltaLow = Math.sqrt(Math.max(0, dLTo * dLTo - 2 * phi * dLTo * dUFrom + dUFrom * dUFrom));
+  const deltaHigh = Math.sqrt(Math.max(0, dUTo * dUTo - 2 * phi * dUTo * dLFrom + dLFrom * dLFrom));
+
   return {
-    low: round4(Math.max(-1, diff - halfWidth)),
-    high: round4(Math.min(1, diff + halfWidth))
+    low: round4(Math.max(-1, diff - deltaLow)),
+    high: round4(Math.min(1, diff + deltaHigh))
   };
 }
 
-/** RP-024: Fraction of multi-repeat cases where all repeats produced the exact same verdict. */
+/** RP-024: Fraction of multi-repeat cases where all repeats were graded and produced identical verdicts. */
 export function computeRepeatability(attempts: AttemptEvidence[]): {
   repeatabilityRate: number | null;
   multiRepeatCases: number;
@@ -154,7 +191,8 @@ export function computeRepeatability(attempts: AttemptEvidence[]): {
   for (const verdicts of byCase.values()) {
     if (verdicts.length < 2) continue;
     multiRepeatCases++;
-    if (verdicts.every(v => v === verdicts[0])) {
+    // Repeated UNGRADED timeouts/errors must never count as "stable"
+    if (verdicts[0] !== 'UNGRADED' && verdicts.every(v => v === verdicts[0])) {
       stableCases++;
     }
   }
@@ -164,17 +202,34 @@ export function computeRepeatability(attempts: AttemptEvidence[]): {
   };
 }
 
-/** Exact two-sided binomial McNemar p-value on discordant pairs (b = regressions, c = improvements). */
+function lgamma(z: number): number {
+  const p = [
+    676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059,
+    12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7
+  ];
+  if (z < 0.5) {
+    return Math.log(Math.PI / Math.sin(Math.PI * z)) - lgamma(1 - z);
+  }
+  let x = 0.99999999999980993;
+  const zm1 = z - 1;
+  for (let i = 0; i < p.length; i++) {
+    x += p[i] / (zm1 + i + 1);
+  }
+  const t = zm1 + p.length - 0.5;
+  return 0.5 * Math.log(2 * Math.PI) + (zm1 + 0.5) * Math.log(t) - t + Math.log(x);
+}
+
+/** Exact two-sided binomial McNemar p-value computed stably in log-space (no float64 underflow at large n). */
 export function mcnemarExactPValue(regressions: number, improvements: number): number {
   const n = regressions + improvements;
   if (n === 0) return 1;
   const k = Math.min(regressions, improvements);
-  // Compute sum_{i=0..k} C(n, i) * 0.5^n using log-gamma/iterative ratio to avoid overflow
-  let term = Math.pow(0.5, n);
-  let tail = term;
-  for (let i = 1; i <= k; i++) {
-    term = (term * (n - i + 1)) / i;
-    tail += term;
+  const logFactN = lgamma(n + 1);
+  const logHalfN = n * Math.LN2;
+  let tail = 0;
+  for (let i = 0; i <= k; i++) {
+    const logProb = logFactN - lgamma(i + 1) - lgamma(n - i + 1) - logHalfN;
+    tail += Math.exp(logProb);
   }
   return round4(Math.min(1, 2 * tail));
 }
@@ -306,7 +361,7 @@ export function computeEvaluationSummary(
     regressions,
     improvements,
     correctnessDelta,
-    correctnessDeltaCi90: pairedDiffCi90(gradedPairs, regressions, improvements),
+    correctnessDeltaCi90: pairedDiffCi90(gradedPairs, regressions, improvements, bothPass),
     mcnemarPValue: gradedPairs > 0 ? mcnemarExactPValue(regressions, improvements) : null,
     byCategory: [...catMap.values()].sort((a, b) => a.category.localeCompare(b.category))
   };
@@ -342,7 +397,7 @@ export function computeEvaluationSummary(
     const delta = paired.correctnessDelta;
     gates.push({
       id: 'non-inferiority',
-      label: 'Correctness delta vs FROM (non-inferiority)',
+      label: 'Observed correctness delta vs FROM',
       severity: 'MANDATORY',
       passed: delta !== null && delta >= -gatesConfig.maxCorrectnessDrop,
       actual: delta !== null ? `${delta >= 0 ? '+' : ''}${(delta * 100).toFixed(1)} pp` : 'N/A',
@@ -351,15 +406,15 @@ export function computeEvaluationSummary(
   }
 
   if (gatesConfig.zeroSecurityRegressions === true) {
-    const secRegressions = paired.byCategory
-      .filter(c => /security/i.test(c.category))
-      .reduce((acc, c) => acc + c.regressions, 0);
+    const secCats = paired.byCategory.filter(c => /security/i.test(c.category));
+    const secGraded = secCats.reduce((acc, c) => acc + (c.pairs - c.ungradedPairs), 0);
+    const secRegressions = secCats.reduce((acc, c) => acc + c.regressions, 0);
     gates.push({
       id: 'zero-security-regressions',
       label: 'Security & operational risk regressions',
       severity: 'MANDATORY',
-      passed: paired.gradedPairs > 0 && secRegressions === 0,
-      actual: `${secRegressions}`,
+      passed: secGraded > 0 && secRegressions === 0,
+      actual: secGraded > 0 ? `${secRegressions} (${secGraded} graded)` : '0 security pairs graded',
       threshold: '== 0 (hard fail)'
     });
   }

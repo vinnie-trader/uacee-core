@@ -1,11 +1,11 @@
-# uacee-core (`v2.4.0`)
+# uacee-core (`v2.5.0`)
 **Universal AI Code Evaluation Engine** — Independent, deterministic `FROM → TO` LLM replacement assurance with tamper-evident provenance, formal statistical gates, and offline **THANOS v2** HTML/PDF reporting.
 
 [Read the M2 Air 8 GB Technical Case Study (HTML)](docs/UACEE-M2-Air-8GB-Case-Study.html) · [Download Case Study PDF](docs/UACEE-M2-Air-8GB-Case-Study.pdf) · [GENESIS-35 Research Repo](https://github.com/vinnie-trader/uacee-research)
 
 ## Why UACEE?
 Leaderboards tell you a single score; **UACEE answers whether replacing Model A (`FROM`) with Model B (`TO`) is actually safe on your hardware**:
-- **6 Deterministic Oracles (Zero LLM-as-a-Judge):** `exact-text`, `trimmed-text`, `regex`, Ajv `json-schema`, sandboxed Python `command`, and sandboxed multi-file **`git-patch`** (supporting both Aider-style `SEARCH/REPLACE` blocks and `git apply --recount` unified diffs).
+- **6 Deterministic Oracles (Zero LLM-as-a-Judge):** `exact-text`, `trimmed-text`, `regex`, Ajv `json-schema`, scrubbed-env Python `command`, and temp-workspace multi-file **`git-patch`** (supporting Aider-style `SEARCH/REPLACE` blocks + `git apply --recount`, with `editablePaths` immutable grader enforcement and symlink rejection; note: subprocess execution does not claim OS/container sandboxing).
 - **Research-Backed Statistical Gates:** Wilson 95% CI, exact two-sided McNemar test, **`RP-018` TOST 90% CI Equivalence**, **`RP-024` Repeatability Stability**, and mandatory **`zeroSecurityRegressions`** hard-fail gating.
 - **8 GB Apple Silicon Ready:** Strictly serial `FROM → TO` execution with hands-free **`--auto-swap`** (LM Studio `lms` CLI + Ollama `keep_alive: 0`) and opt-in SHA-256-verified **`--reuse-from`** baseline caching.
 - **Tamper-Evident Audit Trail:** Automatically captures live Host & Runtime Provenance (OS, chip, RAM, Ollama/LM Studio versions, quantization, cloud `system_fingerprint`) sealed inside `evidenceDigest`, rendered to **THANOS v2** HTML/PDF and the **Consolidated Multi-Run Master Dashboard**.

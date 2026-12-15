@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>UACEE v2.3 — Deterministic LLM Transition Assurance on 8 GB Apple Silicon</title>
+  <title>UACEE v2.5.0 — Empirical LLM Configuration Comparison on 8 GB Apple Silicon</title>
   <style>
     :root {
       --bg: #ffffff; --fg: #0f172a; --muted: #475569; --border: #cbd5e1;
@@ -51,27 +51,27 @@
 <body>
   <div class="page">
     <header>
-      <div class="kicker mono">UACEE Technical Case Study // Release v2.3.0</div>
-      <h1>Deterministic FROM → TO LLM Replacement Assurance on 8 GB Apple Silicon</h1>
+      <div class="kicker mono">UACEE Technical Case Study // Release v2.5.0 (Descriptive Empirical Comparison)</div>
+      <h1>Empirical FROM → TO Local LLM Comparison on 8 GB Apple Silicon</h1>
       <div class="meta mono">
-        Hardware: Apple MacBook Air M2 (8 GB Unified RAM, macOS 27.2.1) · Corpus: 21 Sealed Live Runs · Suite: GENESIS-35 v1.0 (108 Deterministic Cases, 35/35 Research Papers) · 15 December 2026
+        Hardware: Apple MacBook Air M2 (8 GB Unified RAM, macOS 27.2.1) · Corpus: 22 Local &amp; Cloud Runs · Primary 108-Case Receipt: runId 1529002c (evidenceDigest sha256:0040002d…) · 15 December 2026
       </div>
     </header>
 
     <div class="callout">
-      <strong>Executive Finding:</strong> Across <strong>21 SHA-256-sealed live runs</strong> and a statistically significant <strong>108-case, 6-pillar evaluation at 2048 Goldilocks</strong> (<span class="mono">McNemar p = 0.0009</span>, <span class="mono">TOST 90% CI [-26.5, -9.3] pp</span>), no single 4B–7B local model dominates every capability on 8 GB unified memory. Instead, a <strong>two-model serial playbook</strong> — <strong><span class="mono">qwen3.5-4b-mlx</span></strong> (LM Studio MLX 4-bit, <strong>80.6% effective / 91.6% graded</strong>, 100% Statistics, 93.8% Security) paired with <strong><span class="mono">qwen2.5-coder:7b</span></strong> (Ollama Q4_K_M, <strong>1.30 s p50 — 12.1× faster</strong>, 99.1% completion, 94.4% Agent Eval, #1 Software Testing) — delivers production-grade offline coverage at $0 marginal cost.
+      <strong>Descriptive Summary:</strong> Comparing two local runtime/model configurations on the 108-case GENESIS-35 v1.0 suite at <span class="mono">maxOutputTokens: 2048</span> (<span class="mono">runId: 1529002c</span>): on <strong>complete graded pairs (<span class="mono">n = 95</span>)</strong>, <span class="mono">qwen3.5-4b-mlx</span> (LM Studio 4-bit MLX) outperformed <span class="mono">qwen2.5-coder:7b</span> (Ollama Q4_K_M) by <span class="mono">-17.9 pp</span> (<span class="mono">McNemar p = 0.0009</span>, 90% CI <span class="mono">[-26.5, -9.3] pp</span>). Across <strong>all 108 scheduled cases</strong> (including MLX's 13 ungraded token-cap cutoffs), effective pass rates were <strong>80.6% (87/108)</strong> vs. <strong>72.2% (78/108)</strong> — an effective delta of <span class="mono">-8.3 pp</span> (<span class="mono">McNemar p = 0.1628</span>, not statistically significant). The two configurations exhibit complementary strengths, motivating future routed-workflow testing rather than a 1-to-1 replacement.
     </div>
 
     <div class="kpi-grid">
-      <div class="kpi"><div class="kpi-label mono">Sealed Live Runs</div><div class="kpi-val mono">21</div></div>
-      <div class="kpi"><div class="kpi-label mono">GENESIS-35 Cases</div><div class="kpi-val mono">108</div></div>
-      <div class="kpi"><div class="kpi-label mono">Top Local 108-Case</div><div class="kpi-val mono">80.6%</div></div>
-      <div class="kpi"><div class="kpi-label mono">Repeatability (r=2)</div><div class="kpi-val mono">100%</div></div>
+      <div class="kpi"><div class="kpi-label mono">Primary Suite</div><div class="kpi-val mono">108 Qs</div></div>
+      <div class="kpi"><div class="kpi-label mono">MLX Effective</div><div class="kpi-val mono">80.6%</div></div>
+      <div class="kpi"><div class="kpi-label mono">Coder 7B p50</div><div class="kpi-val mono">1.30 s</div></div>
+      <div class="kpi"><div class="kpi-label mono">Tier-1 r=2 (n=10)</div><div class="kpi-val mono">100%</div></div>
     </div>
 
     <h2>1. Architecture &amp; Scientific Grounding</h2>
     <p>
-      <strong>UACEE</strong> (Universal AI Code Evaluation Engine) separates <em>what to measure</em> (<strong>GENESIS-35 v1.0</strong>: 108 cases traced back to 35 foundational papers <span class="mono">RP-001…RP-035</span> across 6 pillars) from <em>how to prove a replacement is safe</em> (6 deterministic oracles: <span class="mono">exact-text</span>, <span class="mono">trimmed-text</span>, <span class="mono">regex</span>, <span class="mono">json-schema</span>, sandboxed Python <span class="mono">command</span>, and multi-file <span class="mono">git-patch</span>). Every run executes strictly serially via hands-free <span class="mono">--auto-swap</span> (LM Studio <span class="mono">lms</span> CLI + Ollama <span class="mono">keep_alive: 0</span>), seals Host &amp; Runtime Provenance inside a SHA-256 <span class="mono">evidenceDigest</span>, and enforces non-compensatory gates including <strong>mandatory zero Security regressions</strong>, <strong>RP-018 TOST 90% CI equivalence</strong>, and <strong>RP-024 Repeatability Stability</strong>.
+      <strong>UACEE</strong> separates <em>what to measure</em> (<strong>GENESIS-35 v1.0</strong>: 108 cases linked to 35 papers <span class="mono">RP-001…RP-035</span> across 6 pillars) from <em>how to grade deterministically</em> (6 oracles: <span class="mono">exact-text</span>, <span class="mono">trimmed-text</span>, <span class="mono">regex</span>, <span class="mono">json-schema</span>, scrubbed-env Python <span class="mono">command</span>, and temp-workspace <span class="mono">git-patch</span> with immutable test-file allowlisting; subprocess execution does not claim OS/container sandboxing). Every run executes serially via <span class="mono">--auto-swap</span>, records Host &amp; Runtime Provenance inside a SHA-256 <span class="mono">evidenceDigest</span> checksum, and enforces mandatory zero-Security-regression, Newcombe TOST 90% CI, and <span class="mono">RP-024</span> Repeatability gates.
     </p>
 
     <h2>2. Full 108-Case GENESIS-35 v1.0 Head-to-Head (2048 Goldilocks)</h2>
@@ -93,7 +93,7 @@
         <tr><td><strong>Runtime &amp; efficiency</strong></td><td class="mono">18</td><td class="mono"><strong>13/18 (72.2%)</strong> (13/15 gr, 3 ung)</td><td class="mono">12/18 (66.7%, 0 ung)</td><td><span class="badge b-ok">qwen3.5-4b-mlx</span></td></tr>
         <tr><td><strong>Software testing</strong></td><td class="mono">21</td><td class="mono">12/21 (57.1%, 12/15 gr, 6 ung)</td><td class="mono"><strong>14/21 (66.7%)</strong> (14/20 gr, 1 ung)</td><td><span class="badge b-ok">qwen2.5-coder:7b</span></td></tr>
         <tr style="font-weight:700;background:var(--surface)">
-          <td>Total (p = 0.0009 · TOST [-26.5, -9.3]pp)</td><td class="mono">108</td>
+          <td>Total (n=108 eff: p=0.1628 NS · n=95 graded: p=0.0009)</td><td class="mono">108</td>
           <td class="mono">87/108 (80.6%) · 88.0% comp · 15.8 s p50</td>
           <td class="mono">78/108 (72.2%) · 99.1% comp · 1.30 s p50</td>
           <td>Complementary Pair</td>
@@ -106,13 +106,13 @@
       <div class="box">
         <strong>Experiment A — "2048 Goldilocks" Token Budget (108-Case Proof)</strong>
         <p style="margin:6px 0 0">
-          Raising <span class="mono">maxOutputTokens</span> from <span class="mono">1024 → 2048</span> cut <span class="mono">qwen3.5-4b-mlx</span>'s <span class="mono">UNGRADED</span> rate nearly in half (<strong>23 → 13</strong>, completion <strong>78.7% → 88.0%</strong>, effective pass <strong>74.1% → 80.6%</strong>) with 0 ms penalty on <span class="mono">qwen2.5-coder:7b</span> (bit-identical 78/108 at 1.30 s p50).
+          Raising <span class="mono">maxOutputTokens</span> from <span class="mono">1024 → 2048</span> cut <span class="mono">qwen3.5-4b-mlx</span>'s <span class="mono">UNGRADED</span> rate nearly in half (<strong>23 → 13</strong>, completion <strong>78.7% → 88.0%</strong>, effective pass <strong>74.1% → 80.6%</strong>) with 0 ms penalty on the <span class="mono">qwen2.5-coder:7b</span> configuration (78/108 at 1.30 s completed p50).
         </p>
       </div>
       <div class="box">
-        <strong>Experiment B — Multi-File <span class="mono">git-patch</span> &amp; RP-018/RP-024 Gates</strong>
+        <strong>Experiment B — Multi-File <span class="mono">git-patch</span> &amp; Tier-1 r=2 Repeatability</strong>
         <p style="margin:6px 0 0">
-          Both models achieved <strong>100% Repeatability (r=2)</strong> on Tier 1 while TOST 90% CI (<span class="mono">[-35.9, +13.6] pp</span>) caught non-equivalence. On raw unified <span class="mono">git-patch</span> tasks, both 4B/7B models hit <strong>0/3 (<span class="mono">PATCH_APPLY_FAILED</span>)</strong> due to hunk line-count arithmetic — reproducing classic SWE-bench findings.
+          On Tier-1 (<span class="mono">n=10</span>, <span class="mono">r=2</span>, <span class="mono">runId: e0579766</span>), both configurations repeated identically across <span class="mono">r1</span>/<span class="mono">r2</span> (9/10 graded + 1 ungraded for MLX; 10/10 graded for Coder 7B). On multi-file <span class="mono">git-patch</span>, raw unified diffs scored <strong>0/3</strong> (<span class="mono">runId: 1e012d54</span>) due to hunk line counts, jumping to <strong>3/3 (100% PASS)</strong> on both configurations with <span class="mono">SEARCH/REPLACE</span> edit blocks (<span class="mono">runId: ce60c420</span>).
         </p>
       </div>
     </div>
