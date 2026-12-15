@@ -23,9 +23,10 @@
     "demo:multipair": "node --import tsx src/cli/demo-synthetic-multipair.ts",
     "uacee:run": "node --env-file-if-exists=.env --import tsx src/cli/uacee-run.ts",
     "uacee:dashboard": "node --import tsx src/cli/uacee-dashboard.ts",
-    "uacee:tier1": "npm run uacee:run -- --plan ../uacee-research/library/suites/uacee-core-10-classified-v2.json --out output/tier1-core-10 --auto-swap && npm run uacee:dashboard",
-    "uacee:tier2": "npm run uacee:run -- --plan ../uacee-research/library/suites/genesis-35-fast-screen-v2.json --out output/tier2-fast-24 --auto-swap && npm run uacee:dashboard",
-    "uacee:tier3": "npm run uacee:run -- --plan ../uacee-research/library/suites/genesis-35-v1-unified-108.json --out output/tier3-deep-108 --auto-swap && npm run uacee:dashboard"
+    "uacee:tier1": "npm run uacee:run -- --plan examples/plans/genesis-35/uacee-core-10-classified-v2.json --out output/tier1-core-10 --auto-swap && npm run uacee:dashboard",
+    "uacee:tier2": "npm run uacee:run -- --plan examples/plans/genesis-35/genesis-35-fast-screen-v2.json --out output/tier2-fast-24 --auto-swap && npm run uacee:dashboard",
+    "uacee:tier3": "npm run uacee:run -- --plan examples/plans/genesis-35/genesis-35-v1-unified-108.json --out output/tier3-deep-108 --auto-swap && npm run uacee:dashboard",
+    "uacee:patch": "npm run uacee:run -- --plan examples/plans/uacee-git-patch-suite-v2.json --out output/git-patch-v2 --auto-swap && npm run uacee:dashboard"
   },
   "dependencies": {
     "ajv": "8.17.1",

@@ -123,6 +123,9 @@ function buildDemoMockTransport(cases: EvalCase[]) {
         case 'command':
           text = 'def add(a, b):\n    return a + b\n';
           break;
+        case 'git-patch':
+          text = '';
+          break;
       }
     }
 

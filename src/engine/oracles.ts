@@ -1,4 +1,7 @@
 import { execFile } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
 import type { OracleSpec } from './plan.js';
@@ -23,23 +26,24 @@ export function extractFencedBlock(text: string): string {
 function runCommandOracle(
   command: string[],
   stdinText: string,
-  timeoutMs: number
+  timeoutMs: number,
+  cwd?: string
 ): Promise<{ exitCode: number | null; stdout: string; stderr: string; timedOut: boolean }> {
-  return new Promise((resolve) => {
+  return new Promise((resolvePromise) => {
     const [bin, ...args] = command;
     const child = execFile(
       bin,
       args,
-      { timeout: timeoutMs, maxBuffer: 512 * 1024, encoding: 'utf8' },
+      { timeout: timeoutMs, maxBuffer: 512 * 1024, encoding: 'utf8', ...(cwd ? { cwd } : {}) },
       (error, stdout, stderr) => {
         if (!error) {
-          resolve({ exitCode: 0, stdout: stdout ?? '', stderr: stderr ?? '', timedOut: false });
+          resolvePromise({ exitCode: 0, stdout: stdout ?? '', stderr: stderr ?? '', timedOut: false });
           return;
         }
         const err = error as NodeJS.ErrnoException & { killed?: boolean; code?: number | string; signal?: NodeJS.Signals | null };
         const timedOut = Boolean(err.killed && err.signal === 'SIGTERM');
         const exitCode = typeof err.code === 'number' ? err.code : 1;
-        resolve({ exitCode, stdout: stdout ?? '', stderr: stderr || err.message, timedOut });
+        resolvePromise({ exitCode, stdout: stdout ?? '', stderr: stderr || err.message, timedOut });
       }
     );
     if (child.stdin) {
@@ -117,6 +121,61 @@ export async function evaluateOracle(oracle: OracleSpec, response: ModelResponse
         reason: 'COMMAND_FAILED',
         details: (result.stderr || result.stdout || `Exit code ${result.exitCode}`).trim().slice(0, 500)
       };
+    }
+
+    case 'git-patch': {
+      const timeoutMs = oracle.timeoutMs ?? 15_000;
+      const patchRaw = extractFencedBlock(text);
+      const patchText = patchRaw.endsWith('\n') ? patchRaw : `${patchRaw}\n`;
+      if (!patchText.trim()) {
+        return { verdict: 'FAIL', reason: 'PATCH_EMPTY', details: 'Model returned an empty diff' };
+      }
+
+      const workDir = mkdtempSync(join(tmpdir(), 'uacee-patch-'));
+      try {
+        const rootResolved = resolve(workDir);
+        for (const [relPath, content] of Object.entries(oracle.files)) {
+          const target = resolve(workDir, relPath);
+          if (!target.startsWith(`${rootResolved}/`)) {
+            return { verdict: 'UNGRADED', reason: 'ORACLE_INVALID_PATH', details: `Unsafe fixture path: ${relPath}` };
+          }
+          mkdirSync(dirname(target), { recursive: true });
+          writeFileSync(target, content, 'utf8');
+        }
+
+        const applyRes = await runCommandOracle(
+          ['git', 'apply', '--whitespace=nowarn', '-'],
+          patchText,
+          Math.min(timeoutMs, 10_000),
+          workDir
+        );
+        if (applyRes.exitCode !== 0) {
+          return {
+            verdict: 'FAIL',
+            reason: 'PATCH_APPLY_FAILED',
+            details: (applyRes.stderr || applyRes.stdout || 'git apply failed').trim().slice(0, 500)
+          };
+        }
+
+        const testRes = await runCommandOracle(oracle.testCommand, '', timeoutMs, workDir);
+        if (testRes.timedOut) {
+          return { verdict: 'UNGRADED', reason: 'ORACLE_TIMEOUT', details: `Test command exceeded ${timeoutMs} ms` };
+        }
+        if (testRes.exitCode === 0) {
+          return {
+            verdict: 'PASS',
+            reason: 'PATCH_TESTS_PASSED',
+            details: (testRes.stdout || testRes.stderr).trim().slice(0, 300) || undefined
+          };
+        }
+        return {
+          verdict: 'FAIL',
+          reason: 'PATCH_TESTS_FAILED',
+          details: (testRes.stderr || testRes.stdout || `Exit code ${testRes.exitCode}`).trim().slice(0, 500)
+        };
+      } finally {
+        rmSync(workDir, { recursive: true, force: true });
+      }
     }
   }
 }

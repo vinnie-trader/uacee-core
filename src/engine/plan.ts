@@ -6,7 +6,8 @@ export type OracleSpec =
   | { kind: 'trimmed-text'; expected: string; ignoreCase?: boolean }
   | { kind: 'regex'; pattern: string; flags?: string }
   | { kind: 'json-schema'; schema: Record<string, unknown>; extractCodeFence?: boolean }
-  | { kind: 'command'; command: string[]; stdinMode?: 'response' | 'extract-code'; timeoutMs?: number };
+  | { kind: 'command'; command: string[]; stdinMode?: 'response' | 'extract-code'; timeoutMs?: number }
+  | { kind: 'git-patch'; files: Record<string, string>; testCommand: string[]; timeoutMs?: number };
 
 export type EvalCase = {
   id: string;
@@ -203,6 +204,20 @@ function validateOracle(oracle: unknown, path: string, issues: PlanValidationIss
     case 'command':
       if (!Array.isArray(oracle.command) || oracle.command.length === 0 || !oracle.command.every(isNonEmpty)) {
         issues.push({ path: `${path}.command`, message: 'command must be a non-empty string array' });
+      }
+      break;
+    case 'git-patch':
+      if (!isRecord(oracle.files) || Object.keys(oracle.files).length === 0) {
+        issues.push({ path: `${path}.files`, message: 'files must be a non-empty map of relative paths to file contents' });
+      } else {
+        for (const [relPath, content] of Object.entries(oracle.files)) {
+          if (!isNonEmpty(relPath) || relPath.startsWith('/') || relPath.includes('..') || typeof content !== 'string') {
+            issues.push({ path: `${path}.files`, message: `Invalid fixture path or content: ${relPath}` });
+          }
+        }
+      }
+      if (!Array.isArray(oracle.testCommand) || oracle.testCommand.length === 0 || !oracle.testCommand.every(isNonEmpty)) {
+        issues.push({ path: `${path}.testCommand`, message: 'testCommand must be a non-empty string array' });
       }
       break;
     default:

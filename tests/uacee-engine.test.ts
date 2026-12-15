@@ -369,3 +369,49 @@ test('computes RP-018 TOST 90% CI equivalence and RP-024 repeatability stability
   assert.equal(summary.gates.find(g => g.id === 'tost-equivalence')?.passed, false);
   assert.equal(summary.decision, 'NO_GO');
 });
+
+test('evaluates git-patch multi-file repo oracle (valid patch passes, bad diff and buggy patch fail)', async () => {
+  const patchPlanPath = join(process.cwd(), 'examples/plans/uacee-git-patch-suite-v2.json');
+  const { plan } = loadRunPlanFile(patchPlanPath);
+  assert.equal(plan.cases.length, 3);
+
+  const ttlCase = plan.cases.find(c => c.id === 'patch-cache-ttl-boundary')!;
+  const goodDiff = [
+    '```diff',
+    '--- a/src/cache.py',
+    '+++ b/src/cache.py',
+    '@@ -10,7 +10,7 @@ class TTLCache:',
+    '         if item is None:',
+    '             return None',
+    '         val, exp = item',
+    '-        if now > exp:',
+    '+        if now >= exp:',
+    '             del self._store[key]',
+    '             return None',
+    '         return val',
+    '```'
+  ].join('\n');
+
+  const mkResp = (text: string) => ({
+    ok: true as const,
+    modelRequested: 'm',
+    modelReturned: 'm',
+    text,
+    finishReason: 'stop' as const,
+    elapsedMs: 10,
+    usage: {}
+  });
+
+  const passRes = await evaluateOracle(ttlCase.oracle, mkResp(goodDiff));
+  assert.equal(passRes.verdict, 'PASS');
+  assert.equal(passRes.reason, 'PATCH_TESTS_PASSED');
+
+  const badDiffRes = await evaluateOracle(ttlCase.oracle, mkResp('not a unified diff'));
+  assert.equal(badDiffRes.verdict, 'FAIL');
+  assert.equal(badDiffRes.reason, 'PATCH_APPLY_FAILED');
+
+  const buggyDiff = goodDiff.replace('if now >= exp:', 'if now < exp:');
+  const failTestsRes = await evaluateOracle(ttlCase.oracle, mkResp(buggyDiff));
+  assert.equal(failTestsRes.verdict, 'FAIL');
+  assert.equal(failTestsRes.reason, 'PATCH_TESTS_FAILED');
+});
