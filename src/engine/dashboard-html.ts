@@ -166,6 +166,7 @@ export function buildDashboardPayload(inputs: DashboardRunInput[]) {
     toCostUsd: report.summary.to.estimatedCostUsd,
     evidenceDigest: report.evidenceDigest,
     provenance: report.provenance ?? null,
+    reusedFrom: report.reusedFrom ?? null,
     relativeHtmlPath,
     relativePdfPath: relativePdfPath ?? null,
     absoluteHtmlPath: absoluteHtmlPath ?? relativeHtmlPath,
@@ -729,8 +730,11 @@ export function renderConsolidatedDashboardHtml(inputs: DashboardRunInput[]): st
         ? '<div class="mono" style="font-size:10px;color:var(--primary);margin-top:2px">' +
           esc(fmtArmProv(r.provenance.from)) + ' → ' + esc(fmtArmProv(r.provenance.to)) + '</div>'
         : '';
+      const reusedTag = r.reusedFrom
+        ? ' <span class="pill pill-warn mono" style="font-size:9.5px" title="FROM reused from ' + esc(r.reusedFrom.sourceRunId) + '">REUSED FROM</span>'
+        : '';
       return '<tr><td class="mono" style="color:var(--muted)">' + esc(r.completedAt.slice(0, 16).replace('T', ' ')) + '</td>' +
-      '<td><div style="font-weight:600">' + esc(r.title) + '</div><div class="mono" style="font-size:11px;color:var(--muted)">' + esc(r.fromModel) + ' → ' + esc(r.toModel) + '</div>' + provBadge + '</td>' +
+      '<td><div style="font-weight:600">' + esc(r.title) + reusedTag + '</div><div class="mono" style="font-size:11px;color:var(--muted)">' + esc(r.fromModel) + ' → ' + esc(r.toModel) + '</div>' + provBadge + '</td>' +
       '<td class="mono">' + pct(r.toCompletion) + '</td>' +
       '<td class="mono">' + pct(r.fromCorrectness) + ' → ' + pct(r.toCorrectness) + '</td>' +
       '<td class="mono"><span style="color:var(--error)">-' + r.regressions + '</span> / <span style="color:var(--success)">+' + r.improvements + '</span></td>' +

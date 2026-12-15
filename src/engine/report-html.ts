@@ -553,8 +553,11 @@ export function renderThanosHtml(report: SealedRunReport): string {
         ' | FROM runtime: ' + formatArmRuntime(REPORT.provenance.from) +
         ' | TO runtime: ' + formatArmRuntime(REPORT.provenance.to)
       : '';
+    const reusedLine = REPORT.reusedFrom
+      ? ' | REUSED FROM BASELINE: run ' + REPORT.reusedFrom.sourceRunId.slice(0, 8) + ' (' + REPORT.reusedFrom.sourceCompletedAt + ')'
+      : '';
     document.getElementById('print-digests').textContent =
-      'planDigest: ' + REPORT.planDigest + ' | evidenceDigest: ' + REPORT.evidenceDigest + provLine;
+      'planDigest: ' + REPORT.planDigest + ' | evidenceDigest: ' + REPORT.evidenceDigest + provLine + reusedLine;
 
     // Cmd+K focuses search
     window.addEventListener('keydown', (e) => {
@@ -838,9 +841,14 @@ export function renderThanosHtml(report: SealedRunReport): string {
           '<div><strong>TO runtime:</strong> ' + esc(formatArmRuntime(REPORT.provenance.to)) + '</div>' +
           '</div>'
         : '';
+      const reusedHtml = REPORT.reusedFrom
+        ? '<div style="width:100%;margin-top:6px;padding:6px 8px;border-radius:6px;border:1px solid var(--warning);background:rgba(245,158,11,0.12);font-size:10.5px;color:var(--warning)">' +
+          '<strong>REUSED BASELINE:</strong> FROM arm (' + esc(REPORT.reusedFrom.sourceModel) + ') reused from SHA-256-verified run ' +
+          esc(REPORT.reusedFrom.sourceRunId.slice(0, 12)) + ' @ ' + esc(REPORT.reusedFrom.sourceCompletedAt) + '</div>'
+        : '';
       document.getElementById('digest-bar').innerHTML =
         '<span>planDigest: ' + esc(REPORT.planDigest.slice(0, 26)) + '…</span>' +
-        '<span>evidenceDigest: ' + esc(REPORT.evidenceDigest.slice(0, 26)) + '…</span>' + provHtml;
+        '<span>evidenceDigest: ' + esc(REPORT.evidenceDigest.slice(0, 26)) + '…</span>' + provHtml + reusedHtml;
     }
 
     // Consolidated Case-by-Case Evidence, Inline Latency Dumbbell, Repeat Determinism & Response Diff

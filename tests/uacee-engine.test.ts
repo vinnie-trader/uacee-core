@@ -282,3 +282,51 @@ test('runs serial FROM -> TO evaluation, verifies integrity seal, and emits GO /
   assert.ok(dashHtml.includes('UACEE · MASTER DASHBOARD'));
   assert.ok(dashHtml.includes('id="chart-frontier"'));
 });
+
+test('reuseFromReport skips FROM calls, seals reusedFrom metadata, and fails closed on tampering or mismatch', async () => {
+  const { plan } = loadRunPlanFile(samplePlanPath);
+  const baseTransport = createMockTransport(async (call) => ({
+    ok: true,
+    modelRequested: call.arm.model,
+    modelReturned: call.arm.model,
+    text:
+      call.caseId === 'exact-json-pair'
+        ? '[[1,125]]'
+        : call.caseId === 'arithmetic-precedence'
+          ? '18'
+          : call.caseId === 'schema-status'
+            ? '{"status":"ok","count":3,"items":["a","b"]}'
+            : call.caseId === 'regex-http-code'
+              ? 'Status: 200 OK'
+              : 'def add(a, b):\n    return a + b\n',
+    finishReason: 'stop',
+    elapsedMs: 40,
+    usage: { promptTokens: 10, completionTokens: 10, totalTokens: 20 }
+  }));
+
+  const prior = await runEvaluationPlan(plan, { transport: baseTransport, mode: 'MOCK' });
+  assert.equal(verifyRunReportIntegrity(prior), true);
+
+  const calledRoles: string[] = [];
+  const toOnlyTransport = createMockTransport(async (call) => {
+    calledRoles.push(call.arm.id);
+    return baseTransport(call);
+  });
+
+  const reused = await runEvaluationPlan(plan, {
+    transport: toOnlyTransport,
+    mode: 'MOCK',
+    reuseFromReport: prior
+  });
+  assert.equal(verifyRunReportIntegrity(reused), true);
+  assert.equal(reused.reusedFrom?.sourceRunId, prior.runId);
+  assert.ok(calledRoles.every(id => id === plan.to.id), 'FROM arm must not be invoked when reused');
+  assert.ok(renderThanosHtml(reused).includes('REUSED BASELINE'));
+
+  // Tampered prior report must fail closed
+  const tampered = { ...prior, title: 'TAMPERED' };
+  await assert.rejects(
+    () => runEvaluationPlan(plan, { transport: toOnlyTransport, mode: 'MOCK', reuseFromReport: tampered }),
+    /SHA-256 integrity/
+  );
+});

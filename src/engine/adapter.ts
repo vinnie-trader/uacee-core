@@ -233,14 +233,28 @@ export async function invokeOpenAiCompatible(call: InferenceCall): Promise<Model
     body.seed = arm.seed;
   }
 
+  const max429Retries = 2;
   try {
-    const response = await fetch(buildEndpointUrl(arm.baseUrl), {
-      method: 'POST',
-      redirect: 'error',
-      signal: AbortSignal.timeout(arm.timeoutMs),
-      headers,
-      body: JSON.stringify(body)
-    });
+    let response: Response | undefined;
+    for (let attempt = 0; attempt <= max429Retries; attempt++) {
+      response = await fetch(buildEndpointUrl(arm.baseUrl), {
+        method: 'POST',
+        redirect: 'error',
+        signal: AbortSignal.timeout(arm.timeoutMs),
+        headers,
+        body: JSON.stringify(body)
+      });
+      if (response.status !== 429 || attempt === max429Retries) break;
+      const raHeader = response.headers.get('retry-after');
+      const raSec = raHeader ? Number.parseFloat(raHeader) : Number.NaN;
+      const waitMs = Number.isFinite(raSec) && raSec > 0
+        ? Math.min(15_000, Math.round(raSec * 1000))
+        : Math.min(15_000, 2000 * (attempt + 1));
+      await new Promise(resolve => setTimeout(resolve, waitMs));
+    }
+    if (!response) {
+      return { ok: false, code: 'REQUEST_UNAVAILABLE', message: 'No response received', elapsedMs: elapsed() };
+    }
 
     if (!response.ok) {
       let detail = '';

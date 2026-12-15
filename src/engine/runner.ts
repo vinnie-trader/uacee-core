@@ -10,6 +10,13 @@ import {
 } from './provenance.js';
 import { computeEvaluationSummary, type AttemptEvidence, type EvaluationSummary } from './stats.js';
 
+export type ReusedBaselineMeta = {
+  sourceRunId: string;
+  sourceCompletedAt: string;
+  sourceEvidenceDigest: string;
+  sourceModel: string;
+};
+
 export type RunReportBody = {
   schemaVersion: '2.0';
   runId: string;
@@ -22,6 +29,7 @@ export type RunReportBody = {
   from: ArmConfig;
   to: ArmConfig;
   provenance?: RunProvenance;
+  reusedFrom?: ReusedBaselineMeta;
   attempts: AttemptEvidence[];
   summary: EvaluationSummary;
 };
@@ -34,10 +42,36 @@ export type RunOptions = {
   transport?: InferenceTransport;
   mode?: 'LIVE' | 'MOCK';
   runId?: string;
+  reuseFromReport?: SealedRunReport;
   onArmStart?: (role: 'from' | 'to', arm: ArmConfig) => void | Promise<void>;
   onArmEnd?: (role: 'from' | 'to', arm: ArmConfig) => void | Promise<void>;
   onAttemptComplete?: (attempt: AttemptEvidence, index: number, total: number) => void;
 };
+
+function validateReusableBaseline(plan: RunPlan, prior: SealedRunReport): AttemptEvidence[] {
+  if (!verifyRunReportIntegrity(prior)) {
+    throw new Error(`Cannot reuse FROM baseline: prior report ${prior.runId} failed SHA-256 integrity verification.`);
+  }
+  if (prior.from.model !== plan.from.model) {
+    throw new Error(
+      `Cannot reuse FROM baseline: model mismatch (prior "${prior.from.model}" vs plan "${plan.from.model}").`
+    );
+  }
+  const fromAttempts = prior.attempts.filter(a => a.armRole === 'from');
+  const expectedSlots = plan.cases.length * plan.execution.repetitions;
+  if (fromAttempts.length !== expectedSlots) {
+    throw new Error(
+      `Cannot reuse FROM baseline: slot count mismatch (prior has ${fromAttempts.length} FROM attempts, plan expects ${expectedSlots}).`
+    );
+  }
+  const expectedCaseIds = new Set(plan.cases.map(c => c.id));
+  for (const a of fromAttempts) {
+    if (!expectedCaseIds.has(a.caseId)) {
+      throw new Error(`Cannot reuse FROM baseline: case "${a.caseId}" in prior report is not in current plan.`);
+    }
+  }
+  return fromAttempts.map(a => ({ ...a }));
+}
 
 function estimateCost(arm: ArmConfig, promptTokens: number, completionTokens: number): number {
   const inRate = arm.costPer1kInputTokensUsd ?? 0;
@@ -63,10 +97,37 @@ export async function runEvaluationPlan(plan: RunPlan, options: RunOptions = {})
 
   const host = captureHostEnvironment();
   const armProvenance: Partial<Record<'from' | 'to', ArmRuntimeProvenance>> = {};
+  let reusedFrom: ReusedBaselineMeta | undefined;
+
+  if (options.reuseFromReport) {
+    const prior = options.reuseFromReport;
+    const cachedAttempts = validateReusableBaseline(plan, prior);
+    reusedFrom = {
+      sourceRunId: prior.runId,
+      sourceCompletedAt: prior.completedAt,
+      sourceEvidenceDigest: prior.evidenceDigest,
+      sourceModel: prior.from.model
+    };
+    armProvenance.from = prior.provenance?.from ?? {
+      capturedAt: prior.completedAt,
+      provider: prior.from.provider,
+      baseUrl: prior.from.baseUrl,
+      modelRequested: prior.from.model,
+      runtimeName: prior.from.hardware?.runtime ?? prior.from.provider
+    };
+    for (const attempt of cachedAttempts) {
+      attempts.push(attempt);
+      completedIndex++;
+      if (options.onAttemptComplete) {
+        options.onAttemptComplete(attempt, completedIndex, totalSlots);
+      }
+    }
+  }
 
   // Strictly serial across arms so memory-constrained hardware (e.g. 8 GB M2 Air)
   // never holds FROM and TO weights in RAM simultaneously.
   for (const { role, arm } of arms) {
+    if (role === 'from' && reusedFrom) continue;
     if (options.onArmStart) {
       await options.onArmStart(role, arm);
     }
@@ -148,6 +209,7 @@ export async function runEvaluationPlan(plan: RunPlan, options: RunOptions = {})
     from: plan.from,
     to: plan.to,
     provenance,
+    ...(reusedFrom ? { reusedFrom } : {}),
     attempts,
     summary
   };
