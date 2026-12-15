@@ -490,7 +490,7 @@ test('adversarial security & statistical regressions (env scrub, Newcombe TOST, 
   for (const badUrl of [
     'https://user:topsecret@example.com/v1',
     'ftp://user:topsecret@example.com/v1',
-    'not-a-url://topsecret'
+    '://topsecret'
   ]) {
     const rBad = await invokeOpenAiCompatible({ arm: { ...plan.to, baseUrl: badUrl, allowRemote: true }, caseId: 'c', repeat: 1, prompt: 'hi' });
     assert.equal(rBad.ok, false);
