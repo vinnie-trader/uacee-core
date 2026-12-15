@@ -170,8 +170,8 @@ export function pairedDiffCi90(
   const deltaHigh = Math.sqrt(Math.max(0, dUTo * dUTo - 2 * phi * dUTo * dLFrom + dLFrom * dLFrom));
 
   return {
-    low: round4(Math.max(-1, diff - deltaLow)),
-    high: round4(Math.min(1, diff + deltaHigh))
+    low: Math.max(-1, diff - deltaLow),
+    high: Math.min(1, diff + deltaHigh)
   };
 }
 
@@ -231,7 +231,7 @@ export function mcnemarExactPValue(regressions: number, improvements: number): n
     const logProb = logFactN - lgamma(i + 1) - lgamma(n - i + 1) - logHalfN;
     tail += Math.exp(logProb);
   }
-  return round4(Math.min(1, 2 * tail));
+  return Math.min(1, 2 * tail);
 }
 
 export function percentile(sorted: number[], p: number): number | null {
@@ -349,7 +349,7 @@ export function computeEvaluationSummary(
   const gradedPairs = bothPass + bothFail + regressions + improvements;
   const correctnessDelta =
     gradedPairs > 0
-      ? round4((bothPass + improvements) / gradedPairs - (bothPass + regressions) / gradedPairs)
+      ? (bothPass + improvements) / gradedPairs - (bothPass + regressions) / gradedPairs
       : null;
 
   const paired: PairedComparison = {

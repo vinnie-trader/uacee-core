@@ -89,8 +89,13 @@ export type LoadedPlan = {
 export function canonicalJson(value: unknown): string {
   if (value === null) return 'null';
   if (typeof value === 'number') {
-    if (!Number.isFinite(value)) return 'null';
+    if (!Number.isFinite(value)) {
+      throw new TypeError(`canonicalJson does not permit non-finite number: ${String(value)}`);
+    }
     return JSON.stringify(value);
+  }
+  if (typeof value === 'bigint' || typeof value === 'function' || typeof value === 'symbol') {
+    throw new TypeError(`canonicalJson does not permit non-JSON value of type ${typeof value}`);
   }
   if (typeof value !== 'object') return JSON.stringify(value);
   if (typeof (value as { toJSON?: unknown }).toJSON === 'function') {

@@ -63,16 +63,49 @@ function buildOllamaChatUrl(baseUrl: string): string {
   return `${trimmed}/api/chat`;
 }
 
+function validateAdapterEndpoint(arm: ArmConfig): string | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(arm.baseUrl);
+  } catch {
+    return `Invalid endpoint URL: ${arm.baseUrl}`;
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return `Endpoint ${arm.baseUrl} must use http: or https:`;
+  }
+  if (parsed.username || parsed.password) {
+    return `Embedded URL credentials are not permitted in ${arm.baseUrl}`;
+  }
+  if (!isLoopbackUrl(arm.baseUrl)) {
+    if (arm.allowRemote !== true) {
+      return `Remote endpoint ${arm.baseUrl} blocked without allowRemote: true`;
+    }
+    if (parsed.protocol !== 'https:') {
+      return `Remote endpoint ${arm.baseUrl} must use https://`;
+    }
+  }
+  return null;
+}
+
+function sanitizeErrorSnippet(raw: string): string {
+  return raw
+    .replace(/\s+/g, ' ')
+    .replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [REDACTED]')
+    .trim()
+    .slice(0, 240);
+}
+
 export async function invokeOllamaNative(call: InferenceCall): Promise<ModelResponse> {
   const started = performance.now();
   const elapsed = () => Math.round(performance.now() - started);
   const { arm } = call;
 
-  if (!isLoopbackUrl(arm.baseUrl) && arm.allowRemote !== true) {
+  const endpointErr = validateAdapterEndpoint(arm);
+  if (endpointErr) {
     return {
       ok: false,
       code: 'REMOTE_NOT_ALLOWED',
-      message: `Remote endpoint ${arm.baseUrl} blocked without allowRemote: true`,
+      message: endpointErr,
       elapsedMs: elapsed()
     };
   }
@@ -112,8 +145,8 @@ export async function invokeOllamaNative(call: InferenceCall): Promise<ModelResp
     if (!response.ok) {
       let detail = '';
       try {
-        const rawErr = (await response.text()).replace(/\s+/g, ' ').trim();
-        if (rawErr) detail = ` — ${rawErr.slice(0, 240)}`;
+        const rawErr = sanitizeErrorSnippet(await response.text());
+        if (rawErr) detail = ` — ${rawErr}`;
       } catch {
         // ignore
       }
@@ -203,11 +236,12 @@ export async function invokeOpenAiCompatible(call: InferenceCall): Promise<Model
   const elapsed = () => Math.round(performance.now() - started);
   const { arm } = call;
 
-  if (!isLoopbackUrl(arm.baseUrl) && arm.allowRemote !== true) {
+  const endpointErr = validateAdapterEndpoint(arm);
+  if (endpointErr) {
     return {
       ok: false,
       code: 'REMOTE_NOT_ALLOWED',
-      message: `Remote endpoint ${arm.baseUrl} blocked without allowRemote: true`,
+      message: endpointErr,
       elapsedMs: elapsed()
     };
   }
@@ -275,8 +309,8 @@ export async function invokeOpenAiCompatible(call: InferenceCall): Promise<Model
     if (!response.ok) {
       let detail = '';
       try {
-        const rawErr = (await response.text()).replace(/\s+/g, ' ').trim();
-        if (rawErr) detail = ` — ${rawErr.slice(0, 240)}`;
+        const rawErr = sanitizeErrorSnippet(await response.text());
+        if (rawErr) detail = ` — ${rawErr}`;
       } catch {
         // ignore body read error
       }

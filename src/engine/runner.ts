@@ -55,9 +55,11 @@ export function computeFromBaselineDigest(plan: RunPlan, mode: 'LIVE' | 'MOCK'):
     repetitions: plan.execution.repetitions,
     from: {
       provider: plan.from.provider,
+      baseUrl: plan.from.baseUrl,
       model: plan.from.model,
       temperature: plan.from.temperature,
       maxOutputTokens: plan.from.maxOutputTokens,
+      timeoutMs: plan.from.timeoutMs,
       seed: plan.from.seed ?? null,
       systemPrompt: plan.from.systemPrompt ?? null,
       extraBody: plan.from.extraBody ?? null
@@ -74,9 +76,9 @@ function validateReusableBaseline(plan: RunPlan, mode: 'LIVE' | 'MOCK', prior: S
     throw new Error(`Cannot reuse FROM baseline: mode mismatch (prior is "${prior.mode}", current run is "${mode}").`);
   }
   const expectedDigest = computeFromBaselineDigest(plan, mode);
-  if (prior.fromBaselineDigest && prior.fromBaselineDigest !== expectedDigest) {
+  if (!prior.fromBaselineDigest || prior.fromBaselineDigest !== expectedDigest) {
     throw new Error(
-      `Cannot reuse FROM baseline: fromBaselineDigest mismatch (cases, oracles, repetitions, or FROM inference settings changed).`
+      `Cannot reuse FROM baseline: missing or mismatched fromBaselineDigest (cases, oracles, repetitions, or FROM inference/runtime settings differ).`
     );
   }
   if (prior.from.model !== plan.from.model || prior.from.maxOutputTokens !== plan.from.maxOutputTokens || prior.from.temperature !== plan.from.temperature) {

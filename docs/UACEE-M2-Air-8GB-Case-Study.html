@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>UACEE v2.5.0 — Empirical LLM Configuration Comparison on 8 GB Apple Silicon</title>
+  <title>UACEE v2.5.1 — Empirical LLM Configuration Comparison on 8 GB Apple Silicon</title>
   <style>
     :root {
       --bg: #ffffff; --fg: #0f172a; --muted: #475569; --border: #cbd5e1;
@@ -51,15 +51,15 @@
 <body>
   <div class="page">
     <header>
-      <div class="kicker mono">UACEE Technical Case Study // Release v2.5.0 (Descriptive Empirical Comparison)</div>
+      <div class="kicker mono">UACEE Technical Case Study // Release v2.5.1 (Descriptive Empirical Comparison)</div>
       <h1>Empirical FROM → TO Local LLM Comparison on 8 GB Apple Silicon</h1>
       <div class="meta mono">
-        Hardware: Apple MacBook Air M2 (8 GB Unified RAM, macOS 27.2.1) · Corpus: 22 Local &amp; Cloud Runs · Primary 108-Case Receipt: runId 1529002c (evidenceDigest sha256:0040002d…) · 15 December 2026
+        Hardware: Apple MacBook Air M2 (8 GB Unified RAM, macOS 27.2.1) · Corpus: 22 Local &amp; Cloud Runs · Primary 108-Case Receipt: runId 1529002c-bade-4147-9d04-67ba23aa517e · 15 December 2026
       </div>
     </header>
 
     <div class="callout">
-      <strong>Descriptive Summary:</strong> Comparing two local runtime/model configurations on the 108-case GENESIS-35 v1.0 suite at <span class="mono">maxOutputTokens: 2048</span> (<span class="mono">runId: 1529002c</span>): on <strong>complete graded pairs (<span class="mono">n = 95</span>)</strong>, <span class="mono">qwen3.5-4b-mlx</span> (LM Studio 4-bit MLX) outperformed <span class="mono">qwen2.5-coder:7b</span> (Ollama Q4_K_M) by <span class="mono">-17.9 pp</span> (<span class="mono">McNemar p = 0.0009</span>, 90% CI <span class="mono">[-26.5, -9.3] pp</span>). Across <strong>all 108 scheduled cases</strong> (including MLX's 13 ungraded token-cap cutoffs), effective pass rates were <strong>80.6% (87/108)</strong> vs. <strong>72.2% (78/108)</strong> — an effective delta of <span class="mono">-8.3 pp</span> (<span class="mono">McNemar p = 0.1628</span>, not statistically significant). The two configurations exhibit complementary strengths, motivating future routed-workflow testing rather than a 1-to-1 replacement.
+      <strong>Descriptive Summary:</strong> Comparing two local runtime/model configurations on the 108-case GENESIS-35 v1.0 suite at <span class="mono">maxOutputTokens: 2048</span> (<span class="mono">runId: 1529002c-bade-4147-9d04-67ba23aa517e</span>): on <strong>complete graded pairs (<span class="mono">n = 95</span>)</strong>, <span class="mono">qwen3.5-4b-mlx</span> (LM Studio 4-bit MLX) led <span class="mono">qwen2.5-coder:7b</span> (Ollama Q4_K_M) by <strong>+17.9 pp</strong> (<span class="mono">TO − FROM = -17.9 pp</span>, <span class="mono">McNemar p = 0.0009</span>, 90% CI <span class="mono">[-26.5, -9.3] pp</span>). Across <strong>all 108 scheduled cases</strong> (including MLX's 13 ungraded token-cap cutoffs), effective pass rates were <strong>80.6% (87/108)</strong> vs. <strong>72.2% (78/108)</strong> (<span class="mono">TO − FROM = -8.3 pp</span>, <span class="mono">McNemar p = 0.1628</span>, not statistically significant). The two configurations exhibit complementary strengths, motivating future routed-workflow testing rather than a 1-to-1 replacement.
     </div>
 
     <div class="kpi-grid">
@@ -140,7 +140,14 @@
     </div>
 
     <footer>
-      Sealed Provenance Reference: Host macOS 27.2.1 (Apple M2, 8 GB) · LM Studio 0.4.31+1 (mlx 4bit, ctx 8192) · Ollama 0.40.22 (gguf 7.6B Q4_K_M) · Repositories: vinnie-trader/uacee-core &amp; vinnie-trader/uacee-research.
+      <div><strong>Sealed Run Receipts (Full SHA-256 Digests):</strong></div>
+      <div class="mono" style="font-size:10px;line-height:1.45;margin-top:4px;word-break:break-all">
+        • 108-case 2048 Goldilocks: runId=1529002c-bade-4147-9d04-67ba23aa517e · evidenceDigest=sha256:0040002defdee57e1b56f753e1836cc98efc2aa8ab06bfeb2580d71d42bc8011 · planDigest=sha256:a18e3ca426e8bfffa22517dd61947dfad50ac7aee73b1cad1c391093f8b59a9f<br/>
+        • Tier-1 r=2 Repeatability: runId=e0579766-12e2-4e27-9677-5614fa897246 · evidenceDigest=sha256:819a7db971ed9580002c0e43f2d622fa8728d2289d73761daa57ad7ed339fa45 · planDigest=sha256:d3be078ea02a971e45ac899b18695e06c7eaa9ad79a02f5425254aeae46ed87d<br/>
+        • git-patch unified (0/3): runId=1e012d54-ac59-492a-8c9c-a9d089ba54d2 · evidenceDigest=sha256:9edcc0f8ececa07fb8f4f835938066fbbbf444c8bac8ec1ab0180d7393b99023 · planDigest=sha256:7437ad6bb64bd5fb6e6296aa6a9650ee9eefafb5e48282528b75fb261ce2219a<br/>
+        • git-patch SEARCH/REPLACE (3/3): runId=ce60c420-82c6-4677-bed3-4e9e80fce960 · evidenceDigest=sha256:d15fefc22fcf1dc02ffc285eef2b55d9932e291af88e9e40ab6556c01732fc0f · planDigest=sha256:928d227ece263e4fa98ff4b5f2bdbc1418500a766bd653c3d2ae35c52cb476dd
+      </div>
+      <div style="margin-top:6px">Host macOS 27.2.1 (Apple M2, 8 GB) · LM Studio 0.4.31+1 (mlx 4bit, ctx 8192) · Ollama 0.40.22 (gguf 7.6B Q4_K_M) · Repositories: vinnie-trader/uacee-core &amp; vinnie-trader/uacee-research.</div>
     </footer>
   </div>
 </body>

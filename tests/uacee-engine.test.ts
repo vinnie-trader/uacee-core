@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { loadRunPlanFile, validateRunPlan, type RunPlan } from '../src/engine/plan.js';
-import { createMockTransport, invokeOpenAiCompatible } from '../src/engine/adapter.js';
+import { canonicalJson, loadRunPlanFile, validateRunPlan, type RunPlan } from '../src/engine/plan.js';
+import { createMockTransport, invokeOllamaNative, invokeOpenAiCompatible } from '../src/engine/adapter.js';
 import { evaluateOracle } from '../src/engine/oracles.js';
 import { computeEvaluationSummary, mcnemarExactPValue, pairedDiffCi90, wilsonCi95 } from '../src/engine/stats.js';
 import { runEvaluationPlan, verifyRunReportIntegrity } from '../src/engine/runner.js';
@@ -157,8 +157,11 @@ test('computes Wilson 95% CI and exact two-sided McNemar p-value accurately', ()
   const ci = wilsonCi95(30, 30);
   assert.ok(ci && ci.low > 0.88 && ci.high === 1);
   assert.equal(mcnemarExactPValue(0, 0), 1);
-  // 0 regressions vs 12 improvements -> 2 * 0.5^12 = 0.000488... -> ~0.0005
-  assert.equal(mcnemarExactPValue(0, 12), 0.0005);
+  // 0 regressions vs 12 improvements -> exact 2 * 0.5^12 = 0.00048828125 (unrounded)
+  assert.ok(Math.abs(mcnemarExactPValue(0, 12) - 2 * 0.5 ** 12) < 1e-12);
+  // 20 vs 0 -> exact 2 * 0.5^20 > 0 (must not round to 0)
+  const p20 = mcnemarExactPValue(20, 0);
+  assert.ok(p20 > 0 && Math.abs(p20 - 2 * 0.5 ** 20) < 1e-12);
 });
 
 test('runs serial FROM -> TO evaluation, verifies integrity seal, and emits GO / CONDITIONAL_GO / NO_GO / INSUFFICIENT_EVIDENCE', async () => {
@@ -465,11 +468,28 @@ test('adversarial security & statistical regressions (env scrub, Newcombe TOST, 
   const tinyCi = pairedDiffCi90(10, 0, 0, 8);
   assert.ok(tinyCi && (tinyCi.low < -0.05 || tinyCi.high > 0.05), `Expected wide CI on n=10, got ${JSON.stringify(tinyCi)}`);
 
+  // P1 (v2.5.1): Unrounded boundary check — 68 pairs (b=1, c=1, a=0) has CI ±5.00478 pp > ±5 pp
+  const edgeCi = pairedDiffCi90(68, 1, 1, 0);
+  assert.ok(edgeCi && edgeCi.high > 0.05 && edgeCi.low < -0.05, `Expected unrounded CI > 0.05, got ${JSON.stringify(edgeCi)}`);
+
+  // P1 (v2.5.1): canonicalJson must reject NaN / Infinity
+  assert.throws(() => canonicalJson({ x: Number.NaN }), TypeError);
+  assert.throws(() => canonicalJson({ x: Number.POSITIVE_INFINITY }), TypeError);
+
+  // P1 (v2.5.1): exported adapters must reject remote HTTP even with allowRemote: true
+  const { plan } = loadRunPlanFile(samplePlanPath);
+  const httpRemoteArm = { ...plan.to, baseUrl: 'http://example.com/v1', allowRemote: true };
+  const rOpenAi = await invokeOpenAiCompatible({ arm: httpRemoteArm, caseId: 'c', repeat: 1, prompt: 'hi' });
+  assert.equal(rOpenAi.ok, false);
+  if (!rOpenAi.ok) assert.equal(rOpenAi.code, 'REMOTE_NOT_ALLOWED');
+  const rOllama = await invokeOllamaNative({ arm: { ...httpRemoteArm, provider: 'ollama-native' }, caseId: 'c', repeat: 1, prompt: 'hi' });
+  assert.equal(rOllama.ok, false);
+  if (!rOllama.ok) assert.equal(rOllama.code, 'REMOTE_NOT_ALLOWED');
+
   // P1: Large-n McNemar must not underflow to 0 when regressions == improvements == 550
   assert.equal(mcnemarExactPValue(550, 550), 1);
 
   // P1: Repeated UNGRADED must not count as repeatable
-  const { plan } = loadRunPlanFile(samplePlanPath);
   const ungAttempts = [
     { armRole: 'from' as const, armId: 'f', caseId: 'c1', category: 'Coding', repeat: 1, completed: false, verdict: 'UNGRADED' as const, reason: 'TIMEOUT', rawText: null, elapsedMs: 1000, promptTokens: 0, completionTokens: 0, estimatedCostUsd: 0 },
     { armRole: 'from' as const, armId: 'f', caseId: 'c1', category: 'Coding', repeat: 2, completed: false, verdict: 'UNGRADED' as const, reason: 'TIMEOUT', rawText: null, elapsedMs: 1000, promptTokens: 0, completionTokens: 0, estimatedCostUsd: 0 },
