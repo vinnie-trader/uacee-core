@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { loadRunPlanFile, validateRunPlan, type RunPlan } from '../src/engine/plan.js';
 import { createMockTransport, invokeOpenAiCompatible } from '../src/engine/adapter.js';
 import { evaluateOracle } from '../src/engine/oracles.js';
-import { mcnemarExactPValue, wilsonCi95 } from '../src/engine/stats.js';
+import { computeEvaluationSummary, mcnemarExactPValue, pairedDiffCi90, wilsonCi95 } from '../src/engine/stats.js';
 import { runEvaluationPlan, verifyRunReportIntegrity } from '../src/engine/runner.js';
 import { renderThanosHtml } from '../src/engine/report-html.js';
 import { buildDashboardPayload, renderConsolidatedDashboardHtml } from '../src/engine/dashboard-html.js';
@@ -329,4 +329,43 @@ test('reuseFromReport skips FROM calls, seals reusedFrom metadata, and fails clo
     () => runEvaluationPlan(plan, { transport: toOnlyTransport, mode: 'MOCK', reuseFromReport: tampered }),
     /SHA-256 integrity/
   );
+});
+
+test('computes RP-018 TOST 90% CI equivalence and RP-024 repeatability stability accurately', () => {
+  // Large balanced sample (n=100, 1 reg, 1 imp) fits cleanly inside ±5% TOST equivalence margin
+  const tightCi = pairedDiffCi90(100, 1, 1);
+  assert.ok(tightCi && tightCi.low >= -0.05 && tightCi.high <= 0.05);
+
+  // Small sample (n=10, 0 reg, 0 imp) has continuity-corrected 90% CI [-0.05, +0.05], while 1 reg fails ±5%
+  const wideCi = pairedDiffCi90(10, 1, 0);
+  assert.ok(wideCi && wideCi.low < -0.05);
+
+  const { plan } = loadRunPlanFile(samplePlanPath);
+  const attempts = [
+    // Case A: TO is flaky (PASS on r1, FAIL on r2) -> 50% repeatability across 2 cases
+    { armRole: 'from' as const, armId: 'f', caseId: 'c1', category: 'Security', repeat: 1, completed: true, verdict: 'PASS' as const, reason: 'OK', rawText: '1', elapsedMs: 10, promptTokens: 5, completionTokens: 5, estimatedCostUsd: 0 },
+    { armRole: 'from' as const, armId: 'f', caseId: 'c1', category: 'Security', repeat: 2, completed: true, verdict: 'PASS' as const, reason: 'OK', rawText: '1', elapsedMs: 10, promptTokens: 5, completionTokens: 5, estimatedCostUsd: 0 },
+    { armRole: 'from' as const, armId: 'f', caseId: 'c2', category: 'Coding', repeat: 1, completed: true, verdict: 'PASS' as const, reason: 'OK', rawText: '1', elapsedMs: 10, promptTokens: 5, completionTokens: 5, estimatedCostUsd: 0 },
+    { armRole: 'from' as const, armId: 'f', caseId: 'c2', category: 'Coding', repeat: 2, completed: true, verdict: 'PASS' as const, reason: 'OK', rawText: '1', elapsedMs: 10, promptTokens: 5, completionTokens: 5, estimatedCostUsd: 0 },
+    { armRole: 'to' as const, armId: 't', caseId: 'c1', category: 'Security', repeat: 1, completed: true, verdict: 'PASS' as const, reason: 'OK', rawText: '1', elapsedMs: 10, promptTokens: 5, completionTokens: 5, estimatedCostUsd: 0 },
+    { armRole: 'to' as const, armId: 't', caseId: 'c1', category: 'Security', repeat: 2, completed: true, verdict: 'FAIL' as const, reason: 'NO', rawText: '0', elapsedMs: 10, promptTokens: 5, completionTokens: 5, estimatedCostUsd: 0 },
+    { armRole: 'to' as const, armId: 't', caseId: 'c2', category: 'Coding', repeat: 1, completed: true, verdict: 'PASS' as const, reason: 'OK', rawText: '1', elapsedMs: 10, promptTokens: 5, completionTokens: 5, estimatedCostUsd: 0 },
+    { armRole: 'to' as const, armId: 't', caseId: 'c2', category: 'Coding', repeat: 2, completed: true, verdict: 'PASS' as const, reason: 'OK', rawText: '1', elapsedMs: 10, promptTokens: 5, completionTokens: 5, estimatedCostUsd: 0 }
+  ];
+
+  const summary = computeEvaluationSummary(plan.from, plan.to, attempts, {
+    minCorrectnessRate: 0.5,
+    minCompletionRate: 0.9,
+    maxRegressionCount: 2,
+    zeroSecurityRegressions: true,
+    equivalenceMargin: 0.05,
+    minRepeatabilityRate: 0.95
+  });
+
+  assert.equal(summary.from.repeatabilityRate, 1);
+  assert.equal(summary.to.repeatabilityRate, 0.5);
+  assert.equal(summary.gates.find(g => g.id === 'to-repeatability')?.passed, false);
+  assert.equal(summary.gates.find(g => g.id === 'zero-security-regressions')?.passed, false);
+  assert.equal(summary.gates.find(g => g.id === 'tost-equivalence')?.passed, false);
+  assert.equal(summary.decision, 'NO_GO');
 });

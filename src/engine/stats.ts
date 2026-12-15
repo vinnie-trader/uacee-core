@@ -45,6 +45,8 @@ export type ArmSummary = {
   completionRate: number;
   correctnessRate: number | null;
   correctnessCi95: ConfidenceInterval | null;
+  repeatabilityRate: number | null; // RP-024: fraction of multi-repeat cases with identical verdicts
+  multiRepeatCases: number;
   latencyMs: LatencySummary;
   totalPromptTokens: number;
   totalCompletionTokens: number;
@@ -70,6 +72,7 @@ export type PairedComparison = {
   regressions: number; // FROM=PASS, TO=FAIL
   improvements: number; // FROM=FAIL, TO=PASS
   correctnessDelta: number | null; // TO - FROM on graded pairs
+  correctnessDeltaCi90: ConfidenceInterval | null; // RP-018: paired 90% CI for TOST equivalence
   mcnemarPValue: number | null;
   byCategory: CategoryBreakdown[];
 };
@@ -108,6 +111,56 @@ export function wilsonCi95(passed: number, total: number): ConfidenceInterval | 
   return {
     low: round4(Math.max(0, center - margin)),
     high: round4(Math.min(1, center + margin))
+  };
+}
+
+/**
+ * RP-018: Paired two-sided 90% confidence interval for (TO - FROM) correctness difference
+ * (equivalent to Two One-Sided Tests at alpha = 0.05).
+ */
+export function pairedDiffCi90(
+  gradedPairs: number,
+  regressions: number,
+  improvements: number
+): ConfidenceInterval | null {
+  if (gradedPairs <= 0) return null;
+  const z90 = 1.6448536269514722;
+  const diff = (improvements - regressions) / gradedPairs;
+  const discordantRate = (improvements + regressions) / gradedPairs;
+  const variance = Math.max(0, discordantRate - diff * diff);
+  const se = Math.sqrt(variance / gradedPairs);
+  // Continuity correction of 1 / (2 * n) prevents zero-width CI on tiny n with 0 discordant pairs
+  const cc = 0.5 / gradedPairs;
+  const halfWidth = z90 * se + cc;
+  return {
+    low: round4(Math.max(-1, diff - halfWidth)),
+    high: round4(Math.min(1, diff + halfWidth))
+  };
+}
+
+/** RP-024: Fraction of multi-repeat cases where all repeats produced the exact same verdict. */
+export function computeRepeatability(attempts: AttemptEvidence[]): {
+  repeatabilityRate: number | null;
+  multiRepeatCases: number;
+} {
+  const byCase = new Map<string, Verdict[]>();
+  for (const a of attempts) {
+    const arr = byCase.get(a.caseId) ?? [];
+    arr.push(a.verdict);
+    byCase.set(a.caseId, arr);
+  }
+  let multiRepeatCases = 0;
+  let stableCases = 0;
+  for (const verdicts of byCase.values()) {
+    if (verdicts.length < 2) continue;
+    multiRepeatCases++;
+    if (verdicts.every(v => v === verdicts[0])) {
+      stableCases++;
+    }
+  }
+  return {
+    repeatabilityRate: multiRepeatCases > 0 ? round4(stableCases / multiRepeatCases) : null,
+    multiRepeatCases
   };
 }
 
@@ -158,6 +211,7 @@ export function summarizeArm(arm: ArmConfig, attempts: AttemptEvidence[]): ArmSu
   const completionRate = scheduled > 0 ? round4(completed / scheduled) : 0;
   const correctnessRate = graded > 0 ? round4(passed / graded) : null;
   const completedLatencies = attempts.filter(a => a.completed).map(a => a.elapsedMs);
+  const { repeatabilityRate, multiRepeatCases } = computeRepeatability(attempts);
 
   return {
     armId: arm.id,
@@ -172,6 +226,8 @@ export function summarizeArm(arm: ArmConfig, attempts: AttemptEvidence[]): ArmSu
     completionRate,
     correctnessRate,
     correctnessCi95: wilsonCi95(passed, graded),
+    repeatabilityRate,
+    multiRepeatCases,
     latencyMs: summarizeLatency(completedLatencies),
     totalPromptTokens: attempts.reduce((s, a) => s + a.promptTokens, 0),
     totalCompletionTokens: attempts.reduce((s, a) => s + a.completionTokens, 0),
@@ -250,6 +306,7 @@ export function computeEvaluationSummary(
     regressions,
     improvements,
     correctnessDelta,
+    correctnessDeltaCi90: pairedDiffCi90(gradedPairs, regressions, improvements),
     mcnemarPValue: gradedPairs > 0 ? mcnemarExactPValue(regressions, improvements) : null,
     byCategory: [...catMap.values()].sort((a, b) => a.category.localeCompare(b.category))
   };
@@ -304,6 +361,33 @@ export function computeEvaluationSummary(
       passed: paired.gradedPairs > 0 && secRegressions === 0,
       actual: `${secRegressions}`,
       threshold: '== 0 (hard fail)'
+    });
+  }
+
+  if (gatesConfig.equivalenceMargin !== undefined) {
+    const ci = paired.correctnessDeltaCi90;
+    const m = gatesConfig.equivalenceMargin;
+    const eqPassed = ci !== null && ci.low >= -m && ci.high <= m;
+    gates.push({
+      id: 'tost-equivalence',
+      label: `TOST equivalence (±${(m * 100).toFixed(1)} pp, 90% CI)`,
+      severity: 'ADVISORY',
+      passed: eqPassed,
+      actual: ci !== null
+        ? `[${(ci.low * 100).toFixed(1)}, ${(ci.high * 100).toFixed(1)}] pp`
+        : 'N/A',
+      threshold: `within [-${(m * 100).toFixed(1)}, +${(m * 100).toFixed(1)}] pp`
+    });
+  }
+
+  if (gatesConfig.minRepeatabilityRate !== undefined && to.repeatabilityRate !== null) {
+    gates.push({
+      id: 'to-repeatability',
+      label: 'TO repeatability stability (RP-024)',
+      severity: 'MANDATORY',
+      passed: to.repeatabilityRate >= gatesConfig.minRepeatabilityRate,
+      actual: `${(to.repeatabilityRate * 100).toFixed(1)}% (${to.multiRepeatCases} cases)`,
+      threshold: `>= ${(gatesConfig.minRepeatabilityRate * 100).toFixed(1)}%`
     });
   }
 

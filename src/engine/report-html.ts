@@ -589,13 +589,16 @@ export function renderThanosHtml(report: SealedRunReport): string {
     deltaEl.classList.add(d !== null && d >= 0 ? 'pill-go' : 'pill-nogo');
     document.getElementById('hero-summary').textContent = summary.decisionSummary;
 
+    const ci90 = summary.paired.correctnessDeltaCi90;
+    const ci90Txt = ci90 ? '[' + (ci90.low * 100).toFixed(1) + ', ' + (ci90.high * 100).toFixed(1) + ']pp' : 'N/A';
+    const repTxt = summary.to.repeatabilityRate !== null ? (summary.to.repeatabilityRate * 100).toFixed(0) + '%' : 'r=1';
     document.getElementById('hero-kpis').innerHTML = [
       ['FROM Pass', pct(summary.from.correctnessRate)],
-      ['Regressions', String(summary.paired.regressions)],
-      ['Improvements', '+' + summary.paired.improvements],
+      ['Reg / Imp', '-' + summary.paired.regressions + ' / +' + summary.paired.improvements],
       ['McNemar p', summary.paired.mcnemarPValue !== null ? String(summary.paired.mcnemarPValue) : 'N/A'],
+      ['TOST 90% CI', ci90Txt],
       ['TO p95', summary.to.latencyMs.p95 !== null ? summary.to.latencyMs.p95 + ' ms' : 'N/A'],
-      ['TO Cost', '$' + summary.to.estimatedCostUsd.toFixed(4)]
+      ['Repeatability', repTxt]
     ].map(([k, v]) => '<div><div class="kpi-label">' + k + '</div><div class="kpi-val">' + v + '</div></div>').join('');
 
     // Filter Chips

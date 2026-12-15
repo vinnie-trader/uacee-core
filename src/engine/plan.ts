@@ -49,6 +49,8 @@ export type AcceptanceGates = {
   maxCorrectnessDrop?: number;
   maxP95LatencyMs?: number;
   zeroSecurityRegressions?: boolean;
+  equivalenceMargin?: number;
+  minRepeatabilityRate?: number;
 };
 
 export type RunPlan = {
