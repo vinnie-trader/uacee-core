@@ -351,39 +351,25 @@ export function renderThanosHtml(report: SealedRunReport): string {
       </div>
     </section>
 
-    <!-- ROW 3: Option B/E Latency & Determinism + Option F Formal Gate Ledger -->
+    <!-- ROW 3: Formal Acceptance Gate Ledger & Cryptographic Provenance (Full Width, Compact) -->
     <section class="bento">
-      <div class="card span-7">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-          <div>
-            <h2>Latency Dumbbell &amp; Repeat Determinism</h2>
-            <p class="sub">Per-case FROM → TO latency delta alongside repeat-by-repeat stability</p>
-          </div>
-          <div style="display:flex;gap:6px">
-            <button id="viz-dumbbell" class="chip active" type="button">Latency Dumbbell</button>
-            <button id="viz-heatmap" class="chip" type="button">Determinism Matrix</button>
-          </div>
-        </div>
-        <div id="chart-telemetry"></div>
-      </div>
-
-      <div class="card span-5" style="display:flex;flex-direction:column;justify-content:space-between">
+      <div class="card span-12" style="display:flex;flex-direction:column;gap:12px">
         <div>
-          <h2>Formal Acceptance Gate Ledger</h2>
-          <p class="sub">Non-compensatory mandatory gates and advisory checks</p>
-          <div id="gate-ledger"></div>
+          <h2>Formal Acceptance Gate Ledger &amp; Provenance</h2>
+          <p class="sub" style="margin-bottom:8px">Non-compensatory mandatory gates, advisory checks, and tamper-evident host/runtime digests</p>
+          <div id="gate-ledger" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px"></div>
         </div>
         <div id="digest-bar" class="digest-bar mono"></div>
       </div>
     </section>
 
-    <!-- ROW 4: Option A Case-by-Case Evidence & Response Diff (Replacing Option D Case Stream) -->
+    <!-- ROW 4: Consolidated Case-by-Case Evidence, Inline Latency Dumbbell, Determinism & Response Diff -->
     <section class="bento">
       <div class="card span-12">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
           <div>
-            <h2>Case-by-Case Evidence &amp; Response Diff</h2>
-            <p class="sub" style="margin-bottom:0">Click any row to inspect raw FROM vs TO outputs, oracle basis, latency, and repeat consistency</p>
+            <h2>Case-by-Case Evidence, Latency Dumbbell &amp; Response Diff</h2>
+            <p class="sub" style="margin-bottom:0">Consolidated view: repeat determinism squares, inline FROM (●) → TO (●) latency dumbbell, and raw side-by-side response diff</p>
           </div>
           <span id="table-count" class="pill mono" style="color:var(--muted)"></span>
         </div>
@@ -392,11 +378,10 @@ export function renderThanosHtml(report: SealedRunReport): string {
             <table>
               <thead>
                 <tr>
-                  <th>Case ID</th>
-                  <th>Category</th>
+                  <th>Case ID &amp; Category</th>
                   <th>FROM</th>
                   <th>TO</th>
-                  <th>Δ Latency</th>
+                  <th>Latency Dumbbell (FROM → TO)</th>
                   <th>Transition</th>
                 </tr>
               </thead>
@@ -829,71 +814,11 @@ export function renderThanosHtml(report: SealedRunReport): string {
       });
     }
 
-    // Telemetry: Dumbbell / Heatmap toggle (Option B + E)
-    function renderTelemetry() {
-      const el = document.getElementById('chart-telemetry');
-      if (telemetryMode === 'dumbbell') {
-        const maxMs = Math.max(...CASES.map(c => Math.max(c.fromAvgMs, c.toAvgMs)), 100);
-        const sx = ms => 150 + (ms / (maxMs * 1.15)) * 390;
-        const H = Math.max(140, CASES.length * 24 + 34);
-        const rows = CASES.map((c, i) => {
-          const y = 22 + i * 24;
-          const xF = sx(c.fromAvgMs), xT = sx(c.toAvgMs);
-          const diff = c.toAvgMs - c.fromAvgMs;
-          return '<g data-case="' + esc(c.id) + '" class="svg-hit">' +
-            '<text x="142" y="' + (y + 4) + '" text-anchor="end" fill="var(--fg)" font-size="10.5" class="mono">' + esc(c.id.slice(0, 18)) + '</text>' +
-            '<line x1="' + xF + '" y1="' + y + '" x2="' + xT + '" y2="' + y + '" stroke="' + (diff <= 0 ? 'var(--success)' : 'var(--warning)') + '" stroke-width="2.2" opacity="0.7" />' +
-            '<circle cx="' + xF + '" cy="' + y + '" r="4.5" fill="var(--muted)" />' +
-            '<circle cx="' + xT + '" cy="' + y + '" r="5" fill="var(--primary)" />' +
-            '<text x="' + (Math.max(xF, xT) + 8) + '" y="' + (y + 3) + '" fill="var(--muted)" font-size="9.5" class="mono">' + (diff <= 0 ? diff : '+' + diff) + 'ms</text>' +
-            '</g>';
-        }).join('');
-        el.innerHTML = '<svg viewBox="0 0 600 ' + H + '" style="width:100%;height:auto">' + rows + '</svg>';
-      } else {
-        const H = Math.max(120, CASES.length * 22 + 30);
-        const rows = CASES.map((c, i) => {
-          const y = 24 + i * 22;
-          const drawCells = (arr, startX) => arr.map((r, j) => {
-            const col = r.verdict === 'PASS' ? 'var(--success)' : r.verdict === 'FAIL' ? 'var(--error)' : 'var(--warning)';
-            return '<rect x="' + (startX + j * 24) + '" y="' + y + '" width="20" height="15" rx="3" fill="' + col + '" fill-opacity="0.85" />';
-          }).join('');
-          return '<g data-case="' + esc(c.id) + '" class="svg-hit">' +
-            '<text x="148" y="' + (y + 11) + '" text-anchor="end" fill="var(--fg)" font-size="10" class="mono">' + esc(c.id.slice(0, 18)) + '</text>' +
-            drawCells(c.fromRows, 160) + drawCells(c.toRows, 300) + '</g>';
-        }).join('');
-        el.innerHTML = '<svg viewBox="0 0 460 ' + H + '" style="width:100%;height:auto">' +
-          '<text x="160" y="14" fill="var(--muted)" font-size="10" font-weight="600">FROM Repeats</text>' +
-          '<text x="300" y="14" fill="var(--muted)" font-size="10" font-weight="600">TO Repeats</text>' + rows + '</svg>';
-      }
-      el.querySelectorAll('g[data-case]').forEach(g => {
-        g.addEventListener('click', () => {
-          selectedCaseId = g.dataset.case;
-          selectedRepeat = 1;
-          renderGraph();
-          renderTable();
-          renderDiffDrawer();
-        });
-      });
-    }
-
-    document.getElementById('viz-dumbbell').addEventListener('click', () => {
-      telemetryMode = 'dumbbell';
-      document.getElementById('viz-dumbbell').classList.add('active');
-      document.getElementById('viz-heatmap').classList.remove('active');
-      renderTelemetry();
-    });
-    document.getElementById('viz-heatmap').addEventListener('click', () => {
-      telemetryMode = 'heatmap';
-      document.getElementById('viz-heatmap').classList.add('active');
-      document.getElementById('viz-dumbbell').classList.remove('active');
-      renderTelemetry();
-    });
-
     // Formal Gate Ledger (Option F)
     function renderGates() {
       document.getElementById('gate-ledger').innerHTML = summary.gates.map(g => {
         const col = g.passed ? 'var(--success)' : g.severity === 'MANDATORY' ? 'var(--error)' : 'var(--warning)';
-        return '<div class="gate-row">' +
+        return '<div class="gate-row" style="border:1px solid var(--border);border-radius:8px;padding:8px 10px;background:var(--bg)">' +
           '<div><div style="font-weight:600">' + esc(g.label) + '</div>' +
           '<div class="mono" style="font-size:11px;color:var(--muted)">Actual: ' + esc(g.actual) + ' · Threshold: ' + esc(g.threshold) + '</div></div>' +
           '<span class="audit-stamp mono" style="color:' + col + ';border:1.5px solid ' + col + '">' + (g.passed ? 'PASS' : 'FAIL') + '</span>' +
@@ -911,7 +836,7 @@ export function renderThanosHtml(report: SealedRunReport): string {
         '<span>evidenceDigest: ' + esc(REPORT.evidenceDigest.slice(0, 26)) + '…</span>' + provHtml;
     }
 
-    // Case-by-Case Evidence & Response Diff Table + Drawer (Option A replacing Option D Case Stream)
+    // Consolidated Case-by-Case Evidence, Inline Latency Dumbbell, Repeat Determinism & Response Diff
     function renderTable() {
       const filtered = CASES.filter(c => {
         if (activeFilter !== 'ALL' && c.transition !== activeFilter) return false;
@@ -922,6 +847,7 @@ export function renderThanosHtml(report: SealedRunReport): string {
       });
       document.getElementById('table-count').textContent = filtered.length + ' of ' + CASES.length + ' cases';
 
+      const maxMs = Math.max(...CASES.map(c => Math.max(c.fromAvgMs, c.toAvgMs)), 100);
       const badgeFor = t => {
         if (t === 'REGRESSION') return '<span class="pill pill-nogo">Regression</span>';
         if (t === 'IMPROVEMENT') return '<span class="pill pill-primary">Improved</span>';
@@ -929,17 +855,31 @@ export function renderThanosHtml(report: SealedRunReport): string {
         if (t === 'UNGRADED') return '<span class="pill pill-cond">Ungraded</span>';
         return '<span class="pill">Both Fail</span>';
       };
+      const repeatSquares = rows => rows.map(r => {
+        const col = r.verdict === 'PASS' ? 'var(--success)' : r.verdict === 'FAIL' ? 'var(--error)' : 'var(--warning)';
+        return '<span title="r' + r.repeat + ': ' + esc(r.verdict) + '" style="display:inline-block;width:9px;height:9px;border-radius:2px;background:' + col + ';margin-right:2px;vertical-align:middle"></span>';
+      }).join('');
 
       const tbody = document.getElementById('case-table-body');
       tbody.innerHTML = filtered.map(c => {
         const diffMs = c.toAvgMs - c.fromAvgMs;
         const sel = c.id === selectedCaseId ? 'selected' : '';
+        const xF = 6 + (c.fromAvgMs / (maxMs * 1.05)) * 116;
+        const xT = 6 + (c.toAvgMs / (maxMs * 1.05)) * 116;
+        const lineCol = diffMs <= 0 ? 'var(--success)' : 'var(--warning)';
+        const miniDumbbell =
+          '<svg viewBox="0 0 130 16" style="width:128px;height:16px;display:block">' +
+            '<line x1="6" y1="8" x2="124" y2="8" stroke="var(--border)" stroke-width="1" />' +
+            '<line x1="' + xF.toFixed(1) + '" y1="8" x2="' + xT.toFixed(1) + '" y2="8" stroke="' + lineCol + '" stroke-width="2.2" />' +
+            '<circle cx="' + xF.toFixed(1) + '" cy="8" r="3.5" fill="var(--muted)" />' +
+            '<circle cx="' + xT.toFixed(1) + '" cy="8" r="4" fill="var(--primary)" />' +
+          '</svg>' +
+          '<div class="mono" style="font-size:10px;color:' + lineCol + '">' + (diffMs <= 0 ? diffMs : '+' + diffMs) + ' ms <span style="color:var(--muted)">(' + c.fromAvgMs + '→' + c.toAvgMs + ')</span></div>';
         return '<tr data-case="' + esc(c.id) + '" class="' + sel + '">' +
-          '<td class="mono" style="font-weight:600">' + esc(c.id) + '</td>' +
-          '<td style="color:var(--muted)">' + esc(c.category) + '</td>' +
-          '<td class="mono" style="color:' + (c.fromPass === c.repeats ? 'var(--success)' : 'var(--error)') + '">' + c.fromPass + '/' + c.repeats + '</td>' +
-          '<td class="mono" style="color:' + (c.toPass === c.repeats ? 'var(--success)' : 'var(--error)') + '">' + c.toPass + '/' + c.repeats + '</td>' +
-          '<td class="mono" style="color:' + (diffMs <= 0 ? 'var(--success)' : 'var(--warning)') + '">' + (diffMs <= 0 ? diffMs : '+' + diffMs) + ' ms</td>' +
+          '<td><div class="mono" style="font-weight:600">' + esc(c.id) + '</div><div style="font-size:10.5px;color:var(--muted)">' + esc(c.category) + '</div></td>' +
+          '<td class="mono" style="white-space:nowrap">' + repeatSquares(c.fromRows) + ' <span style="color:' + (c.fromPass === c.repeats ? 'var(--success)' : 'var(--error)') + '">' + c.fromPass + '/' + c.repeats + '</span></td>' +
+          '<td class="mono" style="white-space:nowrap">' + repeatSquares(c.toRows) + ' <span style="color:' + (c.toPass === c.repeats ? 'var(--success)' : 'var(--error)') + '">' + c.toPass + '/' + c.repeats + '</span></td>' +
+          '<td style="min-width:136px">' + miniDumbbell + '</td>' +
           '<td>' + badgeFor(c.transition) + '</td></tr>';
       }).join('');
 
@@ -995,7 +935,6 @@ export function renderThanosHtml(report: SealedRunReport): string {
     renderWaterfall();
     renderSankey();
     renderGraph();
-    renderTelemetry();
     renderGates();
     renderTable();
     renderDiffDrawer();
