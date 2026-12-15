@@ -665,7 +665,7 @@ export function renderThanosHtml(report: SealedRunReport): string {
         poly(fVals, 'var(--muted)') + poly(tVals, 'var(--primary)') + '</svg>';
     }
 
-    // Category Accuracy Waterfall (Option D — auto-groups by top-level pillar when >8 subcategories)
+    // Category Accuracy Bridge — Horizontal Paired Bars (auto-groups by top-level pillar when >8 subcategories)
     function renderWaterfall() {
       const rawCats = summary.paired.byCategory;
       let cats = rawCats;
@@ -673,58 +673,43 @@ export function renderThanosHtml(report: SealedRunReport): string {
         const grp = new Map();
         rawCats.forEach(c => {
           const pillar = c.category.split(' :: ')[0];
-          const cur = grp.get(pillar) || { category: pillar, fromPassed: 0, toPassed: 0 };
+          const cur = grp.get(pillar) || { category: pillar, pairs: 0, fromPassed: 0, toPassed: 0 };
+          cur.pairs += c.pairs;
           cur.fromPassed += c.fromPassed;
           cur.toPassed += c.toPassed;
           grp.set(pillar, cur);
         });
         cats = [...grp.values()];
       }
-      const totalGraded = Math.max(1, summary.paired.gradedPairs);
-      const fRate = summary.from.correctnessRate ?? 0;
-      const tRate = summary.to.correctnessRate ?? 0;
-      const bars = [{ label: 'FROM', y0: 0, y1: fRate * 100, col: 'var(--muted)', txt: (fRate * 100).toFixed(0) + '%' }];
-      let running = fRate * 100;
-      cats.forEach((c, idx) => {
-        const delta = ((c.toPassed - c.fromPassed) / totalGraded) * 100;
-        const next = Math.max(0, Math.min(100, running + delta));
-        const col = delta > 0 ? 'var(--c' + ((idx % 4) + 1) + ')' : delta < 0 ? 'var(--error)' : 'var(--border-strong)';
-        const shortName = c.category.split(/\s+/)[0].slice(0, 8);
-        bars.push({
-          label: shortName,
-          fullLabel: c.category,
-          y0: Math.min(running, next),
-          y1: Math.max(running, next),
-          col,
-          txt: (delta >= 0 ? '+' : '') + delta.toFixed(0) + 'pp'
-        });
-        running = next;
-      });
-      bars.push({ label: 'TO', y0: 0, y1: tRate * 100, col: 'var(--success)', txt: (tRate * 100).toFixed(0) + '%' });
-
-      const step = 62;
-      const barW = 46;
-      const w = Math.max(320, bars.length * step + 24);
-      const baseY = 252;
-      const plotH = 216;
-      const sy = v => baseY - (v / 100) * plotH;
-      const grid = [50, 100].map(v =>
-        '<line x1="10" y1="' + sy(v).toFixed(1) + '" x2="' + (w - 10) + '" y2="' + sy(v).toFixed(1) + '" stroke="var(--border)" stroke-dasharray="3 3" stroke-opacity="0.55" />'
-      ).join('');
-      const svgBars = bars.map((b, i) => {
-        const x = 14 + i * step;
-        const rawTop = sy(b.y1);
-        const rawBot = sy(b.y0);
-        const h = Math.max(16, rawBot - rawTop);
-        const top = Math.min(rawTop, baseY - h);
-        return '<g><title>' + esc((b.fullLabel || b.label) + ': ' + b.txt) + '</title>' +
-          '<rect x="' + x + '" y="' + top.toFixed(1) + '" width="' + barW + '" height="' + h.toFixed(1) + '" rx="6" fill="' + b.col + '" fill-opacity="0.9" />' +
-          '<text x="' + (x + barW / 2) + '" y="' + (top - 7).toFixed(1) + '" text-anchor="middle" fill="var(--fg)" font-size="11.5" class="mono" font-weight="700">' + b.txt + '</text>' +
-          '<text x="' + (x + barW / 2) + '" y="' + (baseY + 20) + '" text-anchor="middle" fill="var(--muted)" font-size="10.5" font-weight="600">' + esc(b.label) + '</text></g>';
+      const rowH = 38;
+      const H = Math.max(120, cats.length * rowH + 22);
+      const labelW = 148;
+      const barMaxW = 165;
+      const rows = cats.map((c, i) => {
+        const y = 16 + i * rowH;
+        const denom = Math.max(1, c.pairs);
+        const fPct = (c.fromPassed / denom) * 100;
+        const tPct = (c.toPassed / denom) * 100;
+        const delta = tPct - fPct;
+        const fW = Math.max(2, (fPct / 100) * barMaxW);
+        const tW = Math.max(2, (tPct / 100) * barMaxW);
+        const tCol = delta > 0.5 ? 'var(--success)' : delta < -0.5 ? 'var(--error)' : 'var(--primary)';
+        const lbl = c.category.length > 22 ? c.category.slice(0, 21) + '…' : c.category;
+        const deltaTxt = (delta >= 0 ? '+' : '') + delta.toFixed(0) + 'pp';
+        return '<g><title>' + esc(c.category + ' — FROM: ' + c.fromPassed + '/' + denom + ' (' + fPct.toFixed(0) + '%) → TO: ' + c.toPassed + '/' + denom + ' (' + tPct.toFixed(0) + '%)') + '</title>' +
+          '<text x="' + (labelW - 8) + '" y="' + (y + 15) + '" text-anchor="end" fill="var(--fg)" font-size="10.5" font-weight="600">' + esc(lbl) + '</text>' +
+          '<rect x="' + labelW + '" y="' + (y + 2) + '" width="' + barMaxW + '" height="9" rx="3" fill="var(--surface-2)" />' +
+          '<rect x="' + labelW + '" y="' + (y + 2) + '" width="' + fW.toFixed(1) + '" height="9" rx="3" fill="var(--muted)" fill-opacity="0.7" />' +
+          '<rect x="' + labelW + '" y="' + (y + 14) + '" width="' + barMaxW + '" height="11" rx="3" fill="var(--surface-2)" />' +
+          '<rect x="' + labelW + '" y="' + (y + 14) + '" width="' + tW.toFixed(1) + '" height="11" rx="3" fill="' + tCol + '" fill-opacity="0.9" />' +
+          '<text x="' + (labelW + barMaxW + 8) + '" y="' + (y + 10) + '" fill="var(--muted)" font-size="9.5" class="mono">' + fPct.toFixed(0) + '% → ' + tPct.toFixed(0) + '%</text>' +
+          '<text x="' + (labelW + barMaxW + 8) + '" y="' + (y + 23) + '" fill="' + tCol + '" font-size="10" font-weight="700" class="mono">' + deltaTxt + '</text>' +
+          '</g>';
       }).join('');
       document.getElementById('chart-waterfall').innerHTML =
-        '<svg viewBox="0 0 ' + w + ' 284" style="width:100%;height:auto">' + grid +
-        '<line x1="10" y1="' + baseY + '" x2="' + (w - 10) + '" y2="' + baseY + '" stroke="var(--border)" stroke-width="1.4" />' + svgBars + '</svg>';
+        '<svg viewBox="0 0 400 ' + H + '" style="width:100%;height:auto">' +
+        '<text x="' + labelW + '" y="10" fill="var(--muted)" font-size="9" class="mono">■ FROM (top)  ■ TO (bottom)</text>' +
+        rows + '</svg>';
     }
 
     // Paired Flow Sankey (Option A)
