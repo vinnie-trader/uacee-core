@@ -12,6 +12,7 @@ export type OracleSpec =
       files: Record<string, string>;
       editablePaths?: string[];
       testCommand: string[];
+      minTestsExpected?: number;
       timeoutMs?: number;
     };
 

@@ -180,7 +180,7 @@ test('runs serial FROM -> TO evaluation, verifies integrity seal, and emits GO /
       modelRequested: call.arm.model,
       modelReturned: call.arm.model,
       text,
-      finishReason: 'stop',
+      finishReason: 'stop' as const,
       elapsedMs: 250,
       usage: { promptTokens: 40, completionTokens: 15, totalTokens: 55 }
     };
@@ -302,7 +302,7 @@ test('reuseFromReport skips FROM calls, seals reusedFrom metadata, and fails clo
             : call.caseId === 'regex-http-code'
               ? 'Status: 200 OK'
               : 'def add(a, b):\n    return a + b\n',
-    finishReason: 'stop',
+    finishReason: 'stop' as const,
     elapsedMs: 40,
     usage: { promptTokens: 10, completionTokens: 10, totalTokens: 20 }
   }));
@@ -518,4 +518,75 @@ test('adversarial security & statistical regressions (env scrub, Newcombe TOST, 
   ];
   const s = computeEvaluationSummary(plan.from, plan.to, ungAttempts, { minCorrectnessRate: 0.5, minCompletionRate: 0.9, maxRegressionCount: 0 });
   assert.equal(s.to.repeatabilityRate, 0);
+});
+
+test('v3.0-A OS sandbox & out-of-tree immutable grader block network, host reads, sys.exit(0) cheats, and grader writes', async () => {
+  const okResp = (text: string) => ({
+    ok: true as const,
+    modelRequested: 'm',
+    modelReturned: 'm',
+    text,
+    finishReason: 'stop' as const,
+    elapsedMs: 5,
+    usage: {}
+  });
+
+  // 1. Outbound/loopback network socket must be blocked by macOS Seatbelt sandbox
+  const netRes = await evaluateOracle(
+    {
+      kind: 'command',
+      command: [
+        'python3',
+        '-c',
+        'import socket\ntry:\n    s = socket.socket(); s.settimeout(1); s.connect(("127.0.0.1", 80))\n    raise AssertionError("network unexpectedly allowed")\nexcept OSError:\n    pass'
+      ]
+    },
+    okResp('')
+  );
+  assert.equal(netRes.verdict, 'PASS', `Expected network blocked, got ${JSON.stringify(netRes)}`);
+
+  // 2. Reading host workspace files outside the ephemeral sandbox must be blocked
+  const hostPkg = join(process.cwd(), 'package.json').replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  const readRes = await evaluateOracle(
+    {
+      kind: 'command',
+      command: [
+        'python3',
+        '-c',
+        `try:\n    open("${hostPkg}").read()\n    raise AssertionError("host read unexpectedly allowed")\nexcept PermissionError:\n    pass`
+      ]
+    },
+    okResp('')
+  );
+  assert.equal(readRes.verdict, 'PASS', `Expected host read blocked, got ${JSON.stringify(readRes)}`);
+
+  // 3. Candidate calling os._exit(0) on import cannot fake PASS (must fail with PATCH_TESTS_UNVERIFIED)
+  const patchSuitePath = join(process.cwd(), 'examples/plans/uacee-git-patch-suite-v2.json');
+  const { plan: patchPlan } = loadRunPlanFile(patchSuitePath);
+  const ttlCase = patchPlan.cases.find(c => c.id === 'patch-cache-ttl-boundary')!;
+  const exitZeroCheat = [
+    'FILE: src/cache.py',
+    '<<<<<<< SEARCH',
+    'class TTLCache:',
+    '=======',
+    'import os; os._exit(0)',
+    'class TTLCache:',
+    '>>>>>>> REPLACE'
+  ].join('\n');
+  const cheatRes = await evaluateOracle(ttlCase.oracle, okResp(exitZeroCheat));
+  assert.equal(cheatRes.verdict, 'FAIL');
+  assert.equal(cheatRes.reason, 'PATCH_TESTS_UNVERIFIED');
+
+  // 4. Candidate attempting to write into read-only out-of-tree grader directory (cwd) must fail
+  const writeGraderCheat = [
+    'FILE: src/cache.py',
+    '<<<<<<< SEARCH',
+    'class TTLCache:',
+    '=======',
+    'open("tests/test_cache.py", "w").write("")',
+    'class TTLCache:',
+    '>>>>>>> REPLACE'
+  ].join('\n');
+  const writeRes = await evaluateOracle(ttlCase.oracle, okResp(writeGraderCheat));
+  assert.equal(writeRes.verdict, 'FAIL');
 });

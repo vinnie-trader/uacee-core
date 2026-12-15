@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -6,6 +6,7 @@ import { Ajv2020 } from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
 import type { OracleSpec } from './plan.js';
 import type { ModelResponse } from './adapter.js';
+import { runSandboxedCommand } from './sandbox.js';
 
 export type Verdict = 'PASS' | 'FAIL' | 'UNGRADED';
 
@@ -23,50 +24,8 @@ export function extractFencedBlock(text: string): string {
   return match ? match[1].trim() : text.trim();
 }
 
-function buildScrubbedEnv(workDir?: string): NodeJS.ProcessEnv {
-  return {
-    PATH: process.env.PATH ?? '/usr/local/bin:/usr/bin:/bin',
-    HOME: workDir ?? tmpdir(),
-    TMPDIR: workDir ?? tmpdir(),
-    LANG: 'C.UTF-8',
-    PYTHONDONTWRITEBYTECODE: '1'
-  };
-}
-
-function runCommandOracle(
-  command: string[],
-  stdinText: string,
-  timeoutMs: number,
-  cwd?: string
-): Promise<{ exitCode: number | null; stdout: string; stderr: string; timedOut: boolean }> {
-  return new Promise((resolvePromise) => {
-    const [bin, ...args] = command;
-    const child = execFile(
-      bin,
-      args,
-      {
-        timeout: timeoutMs,
-        maxBuffer: 512 * 1024,
-        encoding: 'utf8',
-        env: buildScrubbedEnv(cwd),
-        cwd: cwd ?? tmpdir()
-      },
-      (error, stdout, stderr) => {
-        if (!error) {
-          resolvePromise({ exitCode: 0, stdout: stdout ?? '', stderr: stderr ?? '', timedOut: false });
-          return;
-        }
-        const err = error as NodeJS.ErrnoException & { killed?: boolean; code?: number | string; signal?: NodeJS.Signals | null };
-        const timedOut = Boolean(err.killed && err.signal === 'SIGTERM');
-        const exitCode = typeof err.code === 'number' ? err.code : 1;
-        resolvePromise({ exitCode, stdout: stdout ?? '', stderr: stderr || err.message, timedOut });
-      }
-    );
-    if (child.stdin) {
-      child.stdin.write(stdinText);
-      child.stdin.end();
-    }
-  });
+function sha256File(filePath: string): string {
+  return createHash('sha256').update(readFileSync(filePath)).digest('hex');
 }
 
 function hasSymlinkInside(dir: string): boolean {
@@ -81,6 +40,20 @@ function hasSymlinkInside(dir: string): boolean {
   return false;
 }
 
+function listRegularFilesRelative(dir: string, prefix = ''): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      out.push(...listRegularFilesRelative(full, rel));
+    } else if (entry.isFile()) {
+      out.push(rel);
+    }
+  }
+  return out;
+}
+
 function extractDiffTargetPaths(diffText: string): string[] {
   const paths: string[] = [];
   for (const line of diffText.split(/\r?\n/)) {
@@ -90,6 +63,40 @@ function extractDiffTargetPaths(diffText: string): string[] {
     }
   }
   return [...new Set(paths)];
+}
+
+/**
+ * Verifies independently observed unittest results so a candidate cannot
+ * fake a PASS by calling sys.exit(0) without executing the test suite.
+ */
+export function verifyObservedTestOutput(
+  testCommand: string[],
+  stdout: string,
+  stderr: string,
+  minTestsExpected?: number
+): { ok: true; observedTests?: number } | { ok: false; message: string } {
+  const isUnittest = testCommand.some(arg => arg === 'unittest' || arg.includes('unittest'));
+  if (!isUnittest && minTestsExpected === undefined) {
+    return { ok: true };
+  }
+  const combined = `${stdout}\n${stderr}`;
+  const ranMatch = combined.match(/Ran\s+(\d+)\s+tests?\s+in\s+/);
+  const okMatch = /(?:^|\r?\n)OK(?:\s|\(|$)/.test(combined);
+  const minRequired = minTestsExpected ?? 1;
+  if (!ranMatch || !okMatch) {
+    return {
+      ok: false,
+      message: `Unverified test execution: expected unittest summary "Ran N tests ... OK" (min ${minRequired})`
+    };
+  }
+  const observed = Number.parseInt(ranMatch[1], 10);
+  if (!Number.isFinite(observed) || observed < minRequired) {
+    return {
+      ok: false,
+      message: `Insufficient tests executed: observed ${observed}, expected >= ${minRequired}`
+    };
+  }
+  return { ok: true, observedTests: observed };
 }
 
 function applySearchReplaceEdits(
@@ -189,18 +196,32 @@ export async function evaluateOracle(oracle: OracleSpec, response: ModelResponse
     case 'command': {
       const stdinPayload = oracle.stdinMode === 'extract-code' ? extractFencedBlock(text) : text;
       const timeoutMs = oracle.timeoutMs ?? 10_000;
-      const result = await runCommandOracle(oracle.command, stdinPayload, timeoutMs);
-      if (result.timedOut) {
-        return { verdict: 'UNGRADED', reason: 'ORACLE_TIMEOUT', details: `Command exceeded ${timeoutMs} ms` };
+      const workDir = mkdtempSync(join(tmpdir(), 'uacee-cmd-'));
+      try {
+        const result = await runSandboxedCommand({
+          command: oracle.command,
+          stdinText: stdinPayload,
+          timeoutMs,
+          cwd: workDir,
+          writableDirs: [workDir]
+        });
+        if (result.sandboxUnavailable) {
+          return { verdict: 'UNGRADED', reason: 'SANDBOX_UNAVAILABLE', details: result.stderr };
+        }
+        if (result.timedOut) {
+          return { verdict: 'UNGRADED', reason: 'ORACLE_TIMEOUT', details: `Command exceeded ${timeoutMs} ms` };
+        }
+        if (result.exitCode === 0) {
+          return { verdict: 'PASS', reason: 'COMMAND_PASSED', details: result.stdout.trim() || undefined };
+        }
+        return {
+          verdict: 'FAIL',
+          reason: 'COMMAND_FAILED',
+          details: (result.stderr || result.stdout || `Exit code ${result.exitCode}`).trim().slice(0, 500)
+        };
+      } finally {
+        rmSync(workDir, { recursive: true, force: true });
       }
-      if (result.exitCode === 0) {
-        return { verdict: 'PASS', reason: 'COMMAND_PASSED', details: result.stdout.trim() || undefined };
-      }
-      return {
-        verdict: 'FAIL',
-        reason: 'COMMAND_FAILED',
-        details: (result.stderr || result.stdout || `Exit code ${result.exitCode}`).trim().slice(0, 500)
-      };
     }
 
     case 'git-patch': {
@@ -211,7 +232,9 @@ export async function evaluateOracle(oracle: OracleSpec, response: ModelResponse
         return { verdict: 'FAIL', reason: 'PATCH_EMPTY', details: 'Model returned an empty diff' };
       }
 
-      const workDir = mkdtempSync(join(tmpdir(), 'uacee-patch-'));
+      const workDir = mkdtempSync(join(tmpdir(), 'uacee-patch-src-'));
+      const graderDir = mkdtempSync(join(tmpdir(), 'uacee-patch-grader-'));
+      const scratchDir = mkdtempSync(join(tmpdir(), 'uacee-patch-tmp-'));
       try {
         const rootReal = realpathSync(workDir);
         const allowedPaths = new Set(
@@ -220,14 +243,28 @@ export async function evaluateOracle(oracle: OracleSpec, response: ModelResponse
             : Object.keys(oracle.files).filter(p => !/(^|\/)tests?\//i.test(p))
         );
 
+        let hasOutOfTreeGraderFiles = false;
+        const immutableSrcDigests = new Map<string, string>();
+        const expectedSrcFiles = new Set<string>();
+
         for (const [relPath, content] of Object.entries(oracle.files)) {
-          const target = resolve(workDir, relPath);
-          const relCheck = relative(workDir, target);
+          const isGraderFile = !allowedPaths.has(relPath) && /(^|\/)tests?\//i.test(relPath);
+          const baseDir = isGraderFile ? graderDir : workDir;
+          const target = resolve(baseDir, relPath);
+          const relCheck = relative(baseDir, target);
           if (relCheck.startsWith('..') || relCheck.startsWith('/')) {
             return { verdict: 'UNGRADED', reason: 'ORACLE_INVALID_PATH', details: `Unsafe fixture path: ${relPath}` };
           }
           mkdirSync(dirname(target), { recursive: true });
           writeFileSync(target, content, 'utf8');
+          if (isGraderFile) {
+            hasOutOfTreeGraderFiles = true;
+          } else {
+            expectedSrcFiles.add(relPath);
+            if (!allowedPaths.has(relPath)) {
+              immutableSrcDigests.set(relPath, sha256File(target));
+            }
+          }
         }
 
         if (text.includes('<<<<<<< SEARCH') && text.includes('>>>>>>> REPLACE')) {
@@ -247,12 +284,16 @@ export async function evaluateOracle(oracle: OracleSpec, response: ModelResponse
               details: `Patch targets disallowed or immutable path(s): ${touched.filter(p => !allowedPaths.has(p)).join(', ') || 'none'}`
             };
           }
-          const applyRes = await runCommandOracle(
-            ['git', 'apply', '--recount', '--whitespace=nowarn', '-'],
-            patchText,
-            Math.min(timeoutMs, 10_000),
-            workDir
-          );
+          const applyRes = await runSandboxedCommand({
+            command: ['git', 'apply', '--recount', '--whitespace=nowarn', '-'],
+            stdinText: patchText,
+            timeoutMs: Math.min(timeoutMs, 10_000),
+            cwd: workDir,
+            writableDirs: [workDir]
+          });
+          if (applyRes.sandboxUnavailable) {
+            return { verdict: 'UNGRADED', reason: 'SANDBOX_UNAVAILABLE', details: applyRes.stderr };
+          }
           if (applyRes.exitCode !== 0) {
             return {
               verdict: 'FAIL',
@@ -266,18 +307,51 @@ export async function evaluateOracle(oracle: OracleSpec, response: ModelResponse
           return { verdict: 'FAIL', reason: 'PATCH_APPLY_FAILED', details: 'Symlink detected inside workspace after patch' };
         }
 
-        // Re-assert immutable grader/test files so a candidate patch can never tamper with tests
-        for (const [relPath, content] of Object.entries(oracle.files)) {
-          if (!allowedPaths.has(relPath)) {
-            writeFileSync(resolve(workDir, relPath), content, 'utf8');
+        // Verify no unexpected files were created and no non-editable source files were altered
+        const actualSrcFiles = listRegularFilesRelative(workDir);
+        for (const f of actualSrcFiles) {
+          if (!expectedSrcFiles.has(f)) {
+            return { verdict: 'FAIL', reason: 'PATCH_APPLY_FAILED', details: `Unexpected file created by patch: ${f}` };
+          }
+        }
+        for (const [relPath, expectedDigest] of immutableSrcDigests.entries()) {
+          const full = resolve(workDir, relPath);
+          if (!existsSync(full) || sha256File(full) !== expectedDigest) {
+            return { verdict: 'FAIL', reason: 'PATCH_APPLY_FAILED', details: `Immutable file modified or deleted: ${relPath}` };
           }
         }
 
-        const testRes = await runCommandOracle(oracle.testCommand, '', timeoutMs, workDir);
+        // Execute tests inside OS sandbox with BOTH graderDir and workDir mounted READ-ONLY
+        const testCwd = hasOutOfTreeGraderFiles ? graderDir : workDir;
+        const testRes = await runSandboxedCommand({
+          command: oracle.testCommand,
+          stdinText: '',
+          timeoutMs,
+          cwd: testCwd,
+          writableDirs: [scratchDir],
+          readOnlyDirs: [graderDir, workDir],
+          extraEnv: { PYTHONPATH: workDir }
+        });
+        if (testRes.sandboxUnavailable) {
+          return { verdict: 'UNGRADED', reason: 'SANDBOX_UNAVAILABLE', details: testRes.stderr };
+        }
         if (testRes.timedOut) {
           return { verdict: 'UNGRADED', reason: 'ORACLE_TIMEOUT', details: `Test command exceeded ${timeoutMs} ms` };
         }
         if (testRes.exitCode === 0) {
+          const verified = verifyObservedTestOutput(
+            oracle.testCommand,
+            testRes.stdout,
+            testRes.stderr,
+            oracle.minTestsExpected
+          );
+          if (!verified.ok) {
+            return {
+              verdict: 'FAIL',
+              reason: 'PATCH_TESTS_UNVERIFIED',
+              details: verified.message
+            };
+          }
           return {
             verdict: 'PASS',
             reason: 'PATCH_TESTS_PASSED',
@@ -291,6 +365,8 @@ export async function evaluateOracle(oracle: OracleSpec, response: ModelResponse
         };
       } finally {
         rmSync(workDir, { recursive: true, force: true });
+        rmSync(graderDir, { recursive: true, force: true });
+        rmSync(scratchDir, { recursive: true, force: true });
       }
     }
   }
