@@ -326,7 +326,7 @@ export function renderThanosHtml(report: SealedRunReport): string {
       </div>
     </section>
 
-    <!-- ROW 2: Option A Paired Sankey + Option C Interactive Provenance & Evidence Graph -->
+    <!-- ROW 2: Paired Transition Flow (Sankey) + Formal Acceptance Gate Ledger & Provenance -->
     <section class="bento">
       <div class="card span-5">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
@@ -339,7 +339,19 @@ export function renderThanosHtml(report: SealedRunReport): string {
         <div id="chart-sankey"></div>
       </div>
 
-      <div class="card span-7">
+      <div class="card span-7" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px">
+        <div>
+          <h2>Formal Acceptance Gate Ledger &amp; Provenance</h2>
+          <p class="sub" style="margin-bottom:8px">Non-compensatory mandatory gates, advisory checks, and tamper-evident host/runtime digests</p>
+          <div id="gate-ledger" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px"></div>
+        </div>
+        <div id="digest-bar" class="digest-bar mono"></div>
+      </div>
+    </section>
+
+    <!-- ROW 3: Interactive Provenance & Evidence Graph (Full Width) -->
+    <section class="bento">
+      <div class="card span-12">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
           <div>
             <h2>Interactive Provenance &amp; Evidence Graph</h2>
@@ -348,18 +360,6 @@ export function renderThanosHtml(report: SealedRunReport): string {
           <span class="pill mono" style="color:var(--muted)">SHA-256 Lineage</span>
         </div>
         <div id="chart-graph" style="overflow-x:auto"></div>
-      </div>
-    </section>
-
-    <!-- ROW 3: Formal Acceptance Gate Ledger & Cryptographic Provenance (Full Width, Compact) -->
-    <section class="bento">
-      <div class="card span-12" style="display:flex;flex-direction:column;gap:12px">
-        <div>
-          <h2>Formal Acceptance Gate Ledger &amp; Provenance</h2>
-          <p class="sub" style="margin-bottom:8px">Non-compensatory mandatory gates, advisory checks, and tamper-evident host/runtime digests</p>
-          <div id="gate-ledger" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px"></div>
-        </div>
-        <div id="digest-bar" class="digest-bar mono"></div>
       </div>
     </section>
 
