@@ -486,6 +486,21 @@ test('adversarial security & statistical regressions (env scrub, Newcombe TOST, 
   assert.equal(rOllama.ok, false);
   if (!rOllama.ok) assert.equal(rOllama.code, 'REMOTE_NOT_ALLOWED');
 
+  // P1 (v2.5.2): URL credential rejection must not echo credentials back in error message
+  const credArm = { ...plan.to, baseUrl: 'https://user:topsecret@example.com/v1', allowRemote: true };
+  const rCred = await invokeOpenAiCompatible({ arm: credArm, caseId: 'c', repeat: 1, prompt: 'hi' });
+  assert.equal(rCred.ok, false);
+  if (!rCred.ok) assert.ok(!rCred.message.includes('topsecret'), `Credential leaked in error: ${rCred.message}`);
+
+  // P1 (v2.5.2): Exact count-difference delta (19/20 - 20/20 === -0.05, not -0.050000000000000044)
+  const twentyPairs = Array.from({ length: 20 }, (_, i) => ([
+    { armRole: 'from' as const, armId: 'f', caseId: `c${i}`, category: 'Coding', repeat: 1, completed: true, verdict: 'PASS' as const, reason: 'OK', rawText: 'ok', elapsedMs: 10, promptTokens: 1, completionTokens: 1, estimatedCostUsd: 0 },
+    { armRole: 'to' as const, armId: 't', caseId: `c${i}`, category: 'Coding', repeat: 1, completed: true, verdict: (i === 0 ? 'FAIL' : 'PASS') as 'FAIL' | 'PASS', reason: i === 0 ? 'NO' : 'OK', rawText: 'ok', elapsedMs: 10, promptTokens: 1, completionTokens: 1, estimatedCostUsd: 0 }
+  ])).flat();
+  const s20 = computeEvaluationSummary(plan.from, plan.to, twentyPairs, { minCorrectnessRate: 0.5, minCompletionRate: 0.9, maxRegressionCount: 1, maxCorrectnessDrop: 0.05 });
+  assert.equal(s20.paired.correctnessDelta, -0.05);
+  assert.equal(s20.gates.find(g => g.id === 'non-inferiority')?.passed, true);
+
   // P1: Large-n McNemar must not underflow to 0 when regressions == improvements == 550
   assert.equal(mcnemarExactPValue(550, 550), 1);
 

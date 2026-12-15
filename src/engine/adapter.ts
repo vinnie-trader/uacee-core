@@ -74,7 +74,7 @@ function validateAdapterEndpoint(arm: ArmConfig): string | null {
     return `Endpoint ${arm.baseUrl} must use http: or https:`;
   }
   if (parsed.username || parsed.password) {
-    return `Embedded URL credentials are not permitted in ${arm.baseUrl}`;
+    return 'Embedded URL credentials are not permitted in endpoint baseUrl';
   }
   if (!isLoopbackUrl(arm.baseUrl)) {
     if (arm.allowRemote !== true) {

@@ -349,7 +349,7 @@ export function computeEvaluationSummary(
   const gradedPairs = bothPass + bothFail + regressions + improvements;
   const correctnessDelta =
     gradedPairs > 0
-      ? (bothPass + improvements) / gradedPairs - (bothPass + regressions) / gradedPairs
+      ? (improvements - regressions) / gradedPairs
       : null;
 
   const paired: PairedComparison = {
