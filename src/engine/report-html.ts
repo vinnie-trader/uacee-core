@@ -705,17 +705,26 @@ export function renderThanosHtml(report: SealedRunReport): string {
       const step = 62;
       const barW = 46;
       const w = Math.max(320, bars.length * step + 24);
-      const sy = v => 190 - (v / 100) * 154;
+      const baseY = 252;
+      const plotH = 216;
+      const sy = v => baseY - (v / 100) * plotH;
+      const grid = [50, 100].map(v =>
+        '<line x1="10" y1="' + sy(v).toFixed(1) + '" x2="' + (w - 10) + '" y2="' + sy(v).toFixed(1) + '" stroke="var(--border)" stroke-dasharray="3 3" stroke-opacity="0.55" />'
+      ).join('');
       const svgBars = bars.map((b, i) => {
         const x = 14 + i * step;
-        const top = sy(b.y1), h = Math.max(8, sy(b.y0) - sy(b.y1));
+        const rawTop = sy(b.y1);
+        const rawBot = sy(b.y0);
+        const h = Math.max(16, rawBot - rawTop);
+        const top = Math.min(rawTop, baseY - h);
         return '<g><title>' + esc((b.fullLabel || b.label) + ': ' + b.txt) + '</title>' +
-          '<rect x="' + x + '" y="' + top + '" width="' + barW + '" height="' + h + '" rx="6" fill="' + b.col + '" fill-opacity="0.88" />' +
-          '<text x="' + (x + barW / 2) + '" y="' + (top - 7) + '" text-anchor="middle" fill="var(--fg)" font-size="11" class="mono" font-weight="700">' + b.txt + '</text>' +
-          '<text x="' + (x + barW / 2) + '" y="210" text-anchor="middle" fill="var(--muted)" font-size="10.5" font-weight="600">' + esc(b.label) + '</text></g>';
+          '<rect x="' + x + '" y="' + top.toFixed(1) + '" width="' + barW + '" height="' + h.toFixed(1) + '" rx="6" fill="' + b.col + '" fill-opacity="0.9" />' +
+          '<text x="' + (x + barW / 2) + '" y="' + (top - 7).toFixed(1) + '" text-anchor="middle" fill="var(--fg)" font-size="11.5" class="mono" font-weight="700">' + b.txt + '</text>' +
+          '<text x="' + (x + barW / 2) + '" y="' + (baseY + 20) + '" text-anchor="middle" fill="var(--muted)" font-size="10.5" font-weight="600">' + esc(b.label) + '</text></g>';
       }).join('');
       document.getElementById('chart-waterfall').innerHTML =
-        '<svg viewBox="0 0 ' + w + ' 224" style="width:100%;height:auto"><line x1="10" y1="190" x2="' + (w - 10) + '" y2="190" stroke="var(--border)" stroke-width="1.2" />' + svgBars + '</svg>';
+        '<svg viewBox="0 0 ' + w + ' 284" style="width:100%;height:auto">' + grid +
+        '<line x1="10" y1="' + baseY + '" x2="' + (w - 10) + '" y2="' + baseY + '" stroke="var(--border)" stroke-width="1.4" />' + svgBars + '</svg>';
     }
 
     // Paired Flow Sankey (Option A)
