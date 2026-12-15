@@ -665,7 +665,7 @@ export function renderThanosHtml(report: SealedRunReport): string {
         poly(fVals, 'var(--muted)') + poly(tVals, 'var(--primary)') + '</svg>';
     }
 
-    // Category Accuracy Bridge — Horizontal Paired Bars (auto-groups by top-level pillar when >8 subcategories)
+    // Category Accuracy Bridge — Native HTML Paired Bars (crisp 12px typography, zero SVG downscaling)
     function renderWaterfall() {
       const rawCats = summary.paired.byCategory;
       let cats = rawCats;
@@ -681,35 +681,31 @@ export function renderThanosHtml(report: SealedRunReport): string {
         });
         cats = [...grp.values()];
       }
-      const rowH = 38;
-      const H = Math.max(120, cats.length * rowH + 22);
-      const labelW = 148;
-      const barMaxW = 165;
-      const rows = cats.map((c, i) => {
-        const y = 16 + i * rowH;
+      const rowsHtml = cats.map(c => {
         const denom = Math.max(1, c.pairs);
-        const fPct = (c.fromPassed / denom) * 100;
-        const tPct = (c.toPassed / denom) * 100;
+        const fPct = Math.round((c.fromPassed / denom) * 100);
+        const tPct = Math.round((c.toPassed / denom) * 100);
         const delta = tPct - fPct;
-        const fW = Math.max(2, (fPct / 100) * barMaxW);
-        const tW = Math.max(2, (tPct / 100) * barMaxW);
-        const tCol = delta > 0.5 ? 'var(--success)' : delta < -0.5 ? 'var(--error)' : 'var(--primary)';
-        const lbl = c.category.length > 22 ? c.category.slice(0, 21) + '…' : c.category;
-        const deltaTxt = (delta >= 0 ? '+' : '') + delta.toFixed(0) + 'pp';
-        return '<g><title>' + esc(c.category + ' — FROM: ' + c.fromPassed + '/' + denom + ' (' + fPct.toFixed(0) + '%) → TO: ' + c.toPassed + '/' + denom + ' (' + tPct.toFixed(0) + '%)') + '</title>' +
-          '<text x="' + (labelW - 8) + '" y="' + (y + 15) + '" text-anchor="end" fill="var(--fg)" font-size="10.5" font-weight="600">' + esc(lbl) + '</text>' +
-          '<rect x="' + labelW + '" y="' + (y + 2) + '" width="' + barMaxW + '" height="9" rx="3" fill="var(--surface-2)" />' +
-          '<rect x="' + labelW + '" y="' + (y + 2) + '" width="' + fW.toFixed(1) + '" height="9" rx="3" fill="var(--muted)" fill-opacity="0.7" />' +
-          '<rect x="' + labelW + '" y="' + (y + 14) + '" width="' + barMaxW + '" height="11" rx="3" fill="var(--surface-2)" />' +
-          '<rect x="' + labelW + '" y="' + (y + 14) + '" width="' + tW.toFixed(1) + '" height="11" rx="3" fill="' + tCol + '" fill-opacity="0.9" />' +
-          '<text x="' + (labelW + barMaxW + 8) + '" y="' + (y + 10) + '" fill="var(--muted)" font-size="9.5" class="mono">' + fPct.toFixed(0) + '% → ' + tPct.toFixed(0) + '%</text>' +
-          '<text x="' + (labelW + barMaxW + 8) + '" y="' + (y + 23) + '" fill="' + tCol + '" font-size="10" font-weight="700" class="mono">' + deltaTxt + '</text>' +
-          '</g>';
+        const tCol = delta > 0 ? 'var(--success)' : delta < 0 ? 'var(--error)' : 'var(--primary)';
+        const deltaTxt = (delta >= 0 ? '+' : '') + delta + 'pp';
+        return '<div style="margin-bottom:9px" title="' + esc(c.category + ': FROM ' + c.fromPassed + '/' + denom + ' → TO ' + c.toPassed + '/' + denom) + '">' +
+          '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:3px">' +
+            '<span style="font-size:12px;font-weight:600;color:var(--fg)">' + esc(c.category) + '</span>' +
+            '<span class="mono" style="font-size:11.5px;white-space:nowrap">' +
+              '<span style="color:var(--muted)">' + fPct + '% → ' + tPct + '%</span> ' +
+              '<strong style="color:' + tCol + '">' + deltaTxt + '</strong>' +
+            '</span>' +
+          '</div>' +
+          '<div style="display:flex;flex-direction:column;gap:3px">' +
+            '<div style="height:6px;border-radius:4px;background:var(--surface-2);overflow:hidden"><div style="height:100%;width:' + fPct + '%;background:var(--muted);opacity:0.7;border-radius:4px"></div></div>' +
+            '<div style="height:8px;border-radius:4px;background:var(--surface-2);overflow:hidden"><div style="height:100%;width:' + tPct + '%;background:' + tCol + ';border-radius:4px"></div></div>' +
+          '</div>' +
+        '</div>';
       }).join('');
       document.getElementById('chart-waterfall').innerHTML =
-        '<svg viewBox="0 0 400 ' + H + '" style="width:100%;height:auto">' +
-        '<text x="' + labelW + '" y="10" fill="var(--muted)" font-size="9" class="mono">■ FROM (top)  ■ TO (bottom)</text>' +
-        rows + '</svg>';
+        '<div style="display:flex;gap:12px;font-size:11px;color:var(--muted);margin-bottom:8px" class="mono">' +
+          '<span>■ FROM (top)</span><span style="color:var(--fg)">■ TO (bottom)</span>' +
+        '</div>' + rowsHtml;
     }
 
     // Paired Flow Sankey (Option A)
