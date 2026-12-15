@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { Ajv2020 } from 'ajv/dist/2020.js';
@@ -51,6 +51,41 @@ function runCommandOracle(
       child.stdin.end();
     }
   });
+}
+
+function applySearchReplaceEdits(
+  workDir: string,
+  rootResolved: string,
+  rawText: string
+): { ok: true; appliedCount: number } | { ok: false; message: string } {
+  const blockRegex =
+    /(?:^|\n)(?:FILE:\s*)?([^\n`<>]+?)\s*\r?\n(?:```[a-zA-Z0-9_-]*\r?\n)?<<<<<<< SEARCH\r?\n([\s\S]*?)\r?\n=======\r?\n([\s\S]*?)\r?\n>>>>>>> REPLACE/g;
+  let match: RegExpExecArray | null;
+  let appliedCount = 0;
+
+  while ((match = blockRegex.exec(rawText)) !== null) {
+    const relPath = match[1].trim().replace(/^`|`$/g, '').replace(/^a\//, '').replace(/^b\//, '');
+    const searchStr = match[2];
+    const replaceStr = match[3];
+    const target = resolve(workDir, relPath);
+    if (!target.startsWith(`${rootResolved}/`)) {
+      return { ok: false, message: `Unsafe edit path: ${relPath}` };
+    }
+    if (!existsSync(target)) {
+      return { ok: false, message: `Target file not found: ${relPath}` };
+    }
+    const current = readFileSync(target, 'utf8');
+    if (!current.includes(searchStr)) {
+      return { ok: false, message: `SEARCH block not found in ${relPath}` };
+    }
+    writeFileSync(target, current.replace(searchStr, replaceStr), 'utf8');
+    appliedCount++;
+  }
+
+  if (appliedCount === 0) {
+    return { ok: false, message: 'No valid FILE + SEARCH/REPLACE blocks found' };
+  }
+  return { ok: true, appliedCount };
 }
 
 export async function evaluateOracle(oracle: OracleSpec, response: ModelResponse): Promise<OracleResult> {
@@ -143,18 +178,25 @@ export async function evaluateOracle(oracle: OracleSpec, response: ModelResponse
           writeFileSync(target, content, 'utf8');
         }
 
-        const applyRes = await runCommandOracle(
-          ['git', 'apply', '--whitespace=nowarn', '-'],
-          patchText,
-          Math.min(timeoutMs, 10_000),
-          workDir
-        );
-        if (applyRes.exitCode !== 0) {
-          return {
-            verdict: 'FAIL',
-            reason: 'PATCH_APPLY_FAILED',
-            details: (applyRes.stderr || applyRes.stdout || 'git apply failed').trim().slice(0, 500)
-          };
+        if (text.includes('<<<<<<< SEARCH') && text.includes('>>>>>>> REPLACE')) {
+          const srRes = applySearchReplaceEdits(workDir, rootResolved, text);
+          if (!srRes.ok) {
+            return { verdict: 'FAIL', reason: 'PATCH_APPLY_FAILED', details: srRes.message };
+          }
+        } else {
+          const applyRes = await runCommandOracle(
+            ['git', 'apply', '--recount', '--whitespace=nowarn', '-'],
+            patchText,
+            Math.min(timeoutMs, 10_000),
+            workDir
+          );
+          if (applyRes.exitCode !== 0) {
+            return {
+              verdict: 'FAIL',
+              reason: 'PATCH_APPLY_FAILED',
+              details: (applyRes.stderr || applyRes.stdout || 'git apply failed').trim().slice(0, 500)
+            };
+          }
         }
 
         const testRes = await runCommandOracle(oracle.testCommand, '', timeoutMs, workDir);

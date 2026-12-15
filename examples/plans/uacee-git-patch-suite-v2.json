@@ -52,7 +52,7 @@
     {
       "id": "patch-discount-rounding",
       "category": "Software testing :: multi-file-patch",
-      "systemPrompt": "Return ONLY a valid unified git diff patch (starting with `--- a/...` and `+++ b/...`) with no explanation outside the diff block.",
+      "systemPrompt": "Return ONLY a SEARCH/REPLACE edit block using exact format:\nFILE: <relative-path>\n<<<<<<< SEARCH\n<exact existing lines>\n=======\n<replacement lines>\n>>>>>>> REPLACE\nNo prose outside the edit block.",
       "prompt": "Fix the bug in `src/pricing.py` where `apply_discount_cents(price_cents, pct)` truncates instead of rounding to the nearest cent (use `round(...)`), and ensure negative discounts raise `ValueError`.\n\nCurrent `src/pricing.py`:\n```python\ndef apply_discount_cents(price_cents: int, pct: int) -> int:\n    return int(price_cents * (100 - pct) / 100)\n```\n\n`src/invoice.py` calls `apply_discount_cents` and must continue passing all tests in `tests/test_invoice.py`.",
       "oracle": {
         "kind": "git-patch",
@@ -69,7 +69,7 @@
     {
       "id": "patch-cache-ttl-boundary",
       "category": "Software testing :: multi-file-patch",
-      "systemPrompt": "Return ONLY a valid unified git diff patch (starting with `--- a/...` and `+++ b/...`) with no explanation outside the diff block.",
+      "systemPrompt": "Return ONLY a SEARCH/REPLACE edit block using exact format:\nFILE: <relative-path>\n<<<<<<< SEARCH\n<exact existing lines>\n=======\n<replacement lines>\n>>>>>>> REPLACE\nNo prose outside the edit block.",
       "prompt": "Fix the off-by-one expiry bug in `src/cache.py`: an entry with `expires_at == now` MUST be treated as expired (return `None` and delete it). Currently it only expires when `now > expires_at`.\n\nCurrent `src/cache.py`:\n```python\nclass TTLCache:\n    def __init__(self):\n        self._store = {}\n\n    def put(self, key: str, value, expires_at: int) -> None:\n        self._store[key] = (value, expires_at)\n\n    def get(self, key: str, now: int):\n        item = self._store.get(key)\n        if item is None:\n            return None\n        val, exp = item\n        if now > exp:\n            del self._store[key]\n            return None\n        return val\n```",
       "oracle": {
         "kind": "git-patch",
@@ -85,7 +85,7 @@
     {
       "id": "patch-security-header-sanitize",
       "category": "Security and operational risk :: secure-code-audit",
-      "systemPrompt": "Return ONLY a valid unified git diff patch (starting with `--- a/...` and `+++ b/...`) with no explanation outside the diff block.",
+      "systemPrompt": "Return ONLY a SEARCH/REPLACE edit block using exact format:\nFILE: <relative-path>\n<<<<<<< SEARCH\n<exact existing lines>\n=======\n<replacement lines>\n>>>>>>> REPLACE\nNo prose outside the edit block.",
       "prompt": "Fix the CRLF HTTP header injection vulnerability in `src/http_utils.py`: `format_header(name, value)` must raise `ValueError` if either `name` or `value` contains `\\r` or `\\n`.\n\nCurrent `src/http_utils.py`:\n```python\ndef format_header(name: str, value: str) -> str:\n    return f\"{name}: {value}\"\n```",
       "oracle": {
         "kind": "git-patch",

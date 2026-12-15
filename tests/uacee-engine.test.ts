@@ -414,4 +414,17 @@ test('evaluates git-patch multi-file repo oracle (valid patch passes, bad diff a
   const failTestsRes = await evaluateOracle(ttlCase.oracle, mkResp(buggyDiff));
   assert.equal(failTestsRes.verdict, 'FAIL');
   assert.equal(failTestsRes.reason, 'PATCH_TESTS_FAILED');
+
+  // SEARCH/REPLACE edit block mode (Aider/IDE format for 4B-7B models)
+  const srEdit = [
+    'FILE: src/cache.py',
+    '<<<<<<< SEARCH',
+    '        if now > exp:',
+    '=======',
+    '        if now >= exp:',
+    '>>>>>>> REPLACE'
+  ].join('\n');
+  const srPass = await evaluateOracle(ttlCase.oracle, mkResp(srEdit));
+  assert.equal(srPass.verdict, 'PASS');
+  assert.equal(srPass.reason, 'PATCH_TESTS_PASSED');
 });
