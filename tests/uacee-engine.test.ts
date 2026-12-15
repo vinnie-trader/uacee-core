@@ -486,11 +486,16 @@ test('adversarial security & statistical regressions (env scrub, Newcombe TOST, 
   assert.equal(rOllama.ok, false);
   if (!rOllama.ok) assert.equal(rOllama.code, 'REMOTE_NOT_ALLOWED');
 
-  // P1 (v2.5.2): URL credential rejection must not echo credentials back in error message
-  const credArm = { ...plan.to, baseUrl: 'https://user:topsecret@example.com/v1', allowRemote: true };
-  const rCred = await invokeOpenAiCompatible({ arm: credArm, caseId: 'c', repeat: 1, prompt: 'hi' });
-  assert.equal(rCred.ok, false);
-  if (!rCred.ok) assert.ok(!rCred.message.includes('topsecret'), `Credential leaked in error: ${rCred.message}`);
+  // P1 (v2.5.2–v2.5.3): URL validation must never echo raw URL/credentials across any branch
+  for (const badUrl of [
+    'https://user:topsecret@example.com/v1',
+    'ftp://user:topsecret@example.com/v1',
+    'not-a-url://topsecret'
+  ]) {
+    const rBad = await invokeOpenAiCompatible({ arm: { ...plan.to, baseUrl: badUrl, allowRemote: true }, caseId: 'c', repeat: 1, prompt: 'hi' });
+    assert.equal(rBad.ok, false);
+    if (!rBad.ok) assert.ok(!rBad.message.includes('topsecret'), `Credential leaked in error: ${rBad.message}`);
+  }
 
   // P1 (v2.5.2): Exact count-difference delta (19/20 - 20/20 === -0.05, not -0.050000000000000044)
   const twentyPairs = Array.from({ length: 20 }, (_, i) => ([

@@ -68,20 +68,20 @@ function validateAdapterEndpoint(arm: ArmConfig): string | null {
   try {
     parsed = new URL(arm.baseUrl);
   } catch {
-    return `Invalid endpoint URL: ${arm.baseUrl}`;
+    return 'Invalid endpoint baseUrl';
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    return `Endpoint ${arm.baseUrl} must use http: or https:`;
+    return 'Endpoint baseUrl must use http: or https:';
   }
   if (parsed.username || parsed.password) {
     return 'Embedded URL credentials are not permitted in endpoint baseUrl';
   }
   if (!isLoopbackUrl(arm.baseUrl)) {
     if (arm.allowRemote !== true) {
-      return `Remote endpoint ${arm.baseUrl} blocked without allowRemote: true`;
+      return `Remote endpoint ${parsed.origin} blocked without allowRemote: true`;
     }
     if (parsed.protocol !== 'https:') {
-      return `Remote endpoint ${arm.baseUrl} must use https://`;
+      return `Remote endpoint ${parsed.origin} must use https://`;
     }
   }
   return null;
