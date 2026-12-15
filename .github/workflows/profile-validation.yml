@@ -36,6 +36,8 @@ jobs:
           npm --version
           test "$(node --version)" = "v22.23.5"
           test "$(npm --version)" = "10.9.9"
+      - name: Install Linux bubblewrap sandbox (bwrap)
+        run: sudo apt-get update && sudo apt-get install -y bubblewrap
       - name: Install dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Type check

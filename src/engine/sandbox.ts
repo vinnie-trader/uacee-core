@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 
-export type SandboxMode = 'macos-seatbelt' | 'unsandboxed-override' | 'unavailable';
+export type SandboxMode = 'macos-seatbelt' | 'linux-bwrap' | 'unsandboxed-override' | 'unavailable';
 
 export type SandboxedCommandOptions = {
   command: string[];
@@ -25,11 +25,22 @@ export type SandboxedCommandResult = {
 };
 
 const MACOS_SANDBOX_EXEC = '/usr/bin/sandbox-exec';
+const LINUX_BWRAP_PATHS = ['/usr/bin/bwrap', '/bin/bwrap'];
 const DEFAULT_MAX_BUFFER_BYTES = 512 * 1024;
+
+function findLinuxBwrap(): string | null {
+  for (const p of LINUX_BWRAP_PATHS) {
+    if (existsSync(p)) return p;
+  }
+  return null;
+}
 
 export function resolveSandboxMode(): SandboxMode {
   if (process.platform === 'darwin' && existsSync(MACOS_SANDBOX_EXEC)) {
     return 'macos-seatbelt';
+  }
+  if (process.platform === 'linux' && findLinuxBwrap()) {
+    return 'linux-bwrap';
   }
   if (process.env.UACEE_UNSAFE_ALLOW_UNSANDBOXED === '1') {
     return 'unsandboxed-override';
@@ -149,6 +160,33 @@ export function runSandboxedCommand(opts: SandboxedCommandOptions): Promise<Sand
     const profile = buildMacOsSeatbeltProfile(opts.writableDirs, opts.readOnlyDirs ?? []);
     spawnBin = MACOS_SANDBOX_EXEC;
     spawnArgs = ['-p', profile, origBin, ...origArgs];
+  } else if (mode === 'linux-bwrap') {
+    const bwrapBin = findLinuxBwrap()!;
+    const rwReal = uniqueRealPaths(opts.writableDirs);
+    const roReal = uniqueRealPaths(opts.readOnlyDirs ?? []).filter(p => !rwReal.includes(p));
+    const bwrapArgs: string[] = [
+      '--unshare-net',
+      '--unshare-pid',
+      '--die-with-parent',
+      '--ro-bind', '/usr', '/usr',
+      '--ro-bind', '/bin', '/bin',
+      '--ro-bind', '/lib', '/lib',
+      '--ro-bind-try', '/lib64', '/lib64',
+      '--ro-bind-try', '/sbin', '/sbin',
+      '--ro-bind', '/etc', '/etc',
+      '--proc', '/proc',
+      '--dev', '/dev'
+    ];
+    for (const p of roReal) {
+      bwrapArgs.push('--ro-bind', p, p);
+    }
+    for (const p of rwReal) {
+      bwrapArgs.push('--bind', p, p);
+    }
+    const cwdReal = existsSync(opts.cwd) ? realpathSync(opts.cwd) : opts.cwd;
+    bwrapArgs.push('--chdir', cwdReal, '--', origBin, ...origArgs);
+    spawnBin = bwrapBin;
+    spawnArgs = bwrapArgs;
   }
 
   return new Promise((resolvePromise) => {

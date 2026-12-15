@@ -553,7 +553,7 @@ test('v3.0-A OS sandbox & out-of-tree immutable grader block network, host reads
       command: [
         'python3',
         '-c',
-        `try:\n    open("${hostPkg}").read()\n    raise AssertionError("host read unexpectedly allowed")\nexcept PermissionError:\n    pass`
+        `try:\n    open("${hostPkg}").read()\n    raise AssertionError("host read unexpectedly allowed")\nexcept (PermissionError, FileNotFoundError):\n    pass`
       ]
     },
     okResp('')
