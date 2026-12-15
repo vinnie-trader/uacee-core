@@ -293,6 +293,20 @@ export function computeEvaluationSummary(
     });
   }
 
+  if (gatesConfig.zeroSecurityRegressions === true) {
+    const secRegressions = paired.byCategory
+      .filter(c => /security/i.test(c.category))
+      .reduce((acc, c) => acc + c.regressions, 0);
+    gates.push({
+      id: 'zero-security-regressions',
+      label: 'Security & operational risk regressions',
+      severity: 'MANDATORY',
+      passed: paired.gradedPairs > 0 && secRegressions === 0,
+      actual: `${secRegressions}`,
+      threshold: '== 0 (hard fail)'
+    });
+  }
+
   if (gatesConfig.maxP95LatencyMs !== undefined) {
     const p95 = to.latencyMs.p95;
     gates.push({

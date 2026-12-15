@@ -665,9 +665,21 @@ export function renderThanosHtml(report: SealedRunReport): string {
         poly(fVals, 'var(--muted)') + poly(tVals, 'var(--primary)') + '</svg>';
     }
 
-    // Category Accuracy Waterfall (Option D)
+    // Category Accuracy Waterfall (Option D — auto-groups by top-level pillar when >8 subcategories)
     function renderWaterfall() {
-      const cats = summary.paired.byCategory;
+      const rawCats = summary.paired.byCategory;
+      let cats = rawCats;
+      if (rawCats.length > 8 && rawCats.some(c => c.category.includes(' :: '))) {
+        const grp = new Map();
+        rawCats.forEach(c => {
+          const pillar = c.category.split(' :: ')[0];
+          const cur = grp.get(pillar) || { category: pillar, fromPassed: 0, toPassed: 0 };
+          cur.fromPassed += c.fromPassed;
+          cur.toPassed += c.toPassed;
+          grp.set(pillar, cur);
+        });
+        cats = [...grp.values()];
+      }
       const totalGraded = Math.max(1, summary.paired.gradedPairs);
       const fRate = summary.from.correctnessRate ?? 0;
       const tRate = summary.to.correctnessRate ?? 0;
@@ -677,8 +689,10 @@ export function renderThanosHtml(report: SealedRunReport): string {
         const delta = ((c.toPassed - c.fromPassed) / totalGraded) * 100;
         const next = Math.max(0, Math.min(100, running + delta));
         const col = delta > 0 ? 'var(--c' + ((idx % 4) + 1) + ')' : delta < 0 ? 'var(--error)' : 'var(--border-strong)';
+        const shortName = c.category.split(/\s+/)[0].slice(0, 8);
         bars.push({
-          label: c.category.slice(0, 9),
+          label: shortName,
+          fullLabel: c.category,
           y0: Math.min(running, next),
           y1: Math.max(running, next),
           col,
@@ -688,17 +702,20 @@ export function renderThanosHtml(report: SealedRunReport): string {
       });
       bars.push({ label: 'TO', y0: 0, y1: tRate * 100, col: 'var(--success)', txt: (tRate * 100).toFixed(0) + '%' });
 
-      const w = Math.max(280, bars.length * 56 + 24);
-      const sy = v => 170 - (v / 100) * 138;
+      const step = 62;
+      const barW = 46;
+      const w = Math.max(320, bars.length * step + 24);
+      const sy = v => 190 - (v / 100) * 154;
       const svgBars = bars.map((b, i) => {
-        const x = 16 + i * 56;
-        const top = sy(b.y1), h = Math.max(4, sy(b.y0) - sy(b.y1));
-        return '<rect x="' + x + '" y="' + top + '" width="38" height="' + h + '" rx="5" fill="' + b.col + '" fill-opacity="0.85" />' +
-          '<text x="' + (x + 19) + '" y="' + (top - 6) + '" text-anchor="middle" fill="var(--fg)" font-size="9.5" class="mono" font-weight="600">' + b.txt + '</text>' +
-          '<text x="' + (x + 19) + '" y="186" text-anchor="middle" fill="var(--muted)" font-size="9">' + esc(b.label) + '</text>';
+        const x = 14 + i * step;
+        const top = sy(b.y1), h = Math.max(8, sy(b.y0) - sy(b.y1));
+        return '<g><title>' + esc((b.fullLabel || b.label) + ': ' + b.txt) + '</title>' +
+          '<rect x="' + x + '" y="' + top + '" width="' + barW + '" height="' + h + '" rx="6" fill="' + b.col + '" fill-opacity="0.88" />' +
+          '<text x="' + (x + barW / 2) + '" y="' + (top - 7) + '" text-anchor="middle" fill="var(--fg)" font-size="11" class="mono" font-weight="700">' + b.txt + '</text>' +
+          '<text x="' + (x + barW / 2) + '" y="210" text-anchor="middle" fill="var(--muted)" font-size="10.5" font-weight="600">' + esc(b.label) + '</text></g>';
       }).join('');
       document.getElementById('chart-waterfall').innerHTML =
-        '<svg viewBox="0 0 ' + w + ' 200" style="width:100%;height:auto"><line x1="10" y1="170" x2="' + (w - 10) + '" y2="170" stroke="var(--border)" />' + svgBars + '</svg>';
+        '<svg viewBox="0 0 ' + w + ' 224" style="width:100%;height:auto"><line x1="10" y1="190" x2="' + (w - 10) + '" y2="190" stroke="var(--border)" stroke-width="1.2" />' + svgBars + '</svg>';
     }
 
     // Paired Flow Sankey (Option A)
