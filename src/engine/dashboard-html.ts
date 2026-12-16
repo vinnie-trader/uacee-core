@@ -100,11 +100,18 @@ export function buildDashboardPayload(inputs: DashboardRunInput[]) {
         } else {
           agg.graded += 1;
           if (a.verdict === 'PASS') agg.passed += 1;
-          if (a.category === 'coding') {
+          if (
+            a.category === 'coding' ||
+            /^software testing\b/i.test(a.category) ||
+            /code-synthesis|bug-repair|unit-test|git-patch|secure-code-audit/i.test(a.category)
+          ) {
             agg.codingGraded += 1;
             if (a.verdict === 'PASS') agg.codingPassed += 1;
           }
-          if (a.category === 'structured-json') {
+          if (
+            a.category === 'structured-json' ||
+            /json|function-calling-schema|strict-format-compliance/i.test(a.category)
+          ) {
             agg.jsonGraded += 1;
             if (a.verdict === 'PASS') agg.jsonPassed += 1;
           }
