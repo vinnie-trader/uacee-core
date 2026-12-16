@@ -592,11 +592,21 @@ export function renderThanosHtml(report: SealedRunReport): string {
     const ci90 = summary.paired.correctnessDeltaCi90;
     const ci90Txt = ci90 ? '[' + (ci90.low * 100).toFixed(1) + ', ' + (ci90.high * 100).toFixed(1) + ']pp' : 'N/A';
     const repTxt = summary.to.repeatabilityRate !== null ? (summary.to.repeatabilityRate * 100).toFixed(0) + '%' : 'r=1';
+    const pLabel = summary.paired.inferenceMode === 'clustered' ? 'Clustered p' : 'McNemar p';
+    const pValTxt = summary.paired.mcnemarPValue !== null
+      ? (summary.paired.inferenceMode === 'clustered' && summary.paired.designEffect !== null
+          ? Number(summary.paired.mcnemarPValue).toFixed(4) + ' (DEFF ' + summary.paired.designEffect + ')'
+          : String(summary.paired.mcnemarPValue))
+      : 'N/A';
+    const covTxt = summary.coverage
+      ? summary.coverage.gradedPairs + '/' + summary.coverage.plannedPairs + ' (' + pct(summary.coverage.gradedCoverageRate) + ')'
+      : summary.paired.gradedPairs + '/' + summary.paired.totalPairs;
     document.getElementById('hero-kpis').innerHTML = [
       ['FROM Pass', pct(summary.from.correctnessRate)],
       ['Reg / Imp', '-' + summary.paired.regressions + ' / +' + summary.paired.improvements],
-      ['McNemar p', summary.paired.mcnemarPValue !== null ? String(summary.paired.mcnemarPValue) : 'N/A'],
+      [pLabel, pValTxt],
       ['TOST 90% CI', ci90Txt],
+      ['Coverage', covTxt],
       ['TO p95', summary.to.latencyMs.p95 !== null ? summary.to.latencyMs.p95 + ' ms' : 'N/A'],
       ['Repeatability', repTxt]
     ].map(([k, v]) => '<div><div class="kpi-label">' + k + '</div><div class="kpi-val">' + v + '</div></div>').join('');
@@ -772,7 +782,11 @@ export function renderThanosHtml(report: SealedRunReport): string {
       }));
 
       const root = { id: 'ROOT', x: 58, y: H / 2, label: summary.decision, sub: 'Verdict', col: summary.decision === 'GO' ? 'var(--success)' : summary.decision === 'NO_GO' ? 'var(--error)' : 'var(--warning)' };
-      const gNodes = spread(gates, 200).map((g, i) => ({ id: 'G' + i, x: g.x, y: g.y, label: g.item.label.slice(0, 16), sub: g.item.actual, col: g.item.passed ? 'var(--success)' : 'var(--error)' }));
+      const gateCol = item => {
+        const st = item.status || (item.passed ? 'PASS' : 'FAIL');
+        return st === 'PASS' ? 'var(--success)' : st === 'INCONCLUSIVE' ? 'var(--warning)' : 'var(--error)';
+      };
+      const gNodes = spread(gates, 200).map((g, i) => ({ id: 'G' + i, x: g.x, y: g.y, label: g.item.label.slice(0, 16), sub: g.item.actual, col: gateCol(g.item) }));
       const cNodes = spread(cats, 365).map((c, i) => ({ id: 'C:' + c.item.category, x: c.x, y: c.y, label: c.item.category, sub: c.item.toPassed + '/' + c.item.pairs, col: 'var(--c' + ((i % 4) + 1) + ')' }));
       const kNodes = spread(leafCases, 545).map(k => ({
         id: k.item.id, x: k.x, y: k.y, category: k.item.category, label: k.item.id.slice(0, 16), sub: k.item.transition.replace('_', ' '),
@@ -827,16 +841,33 @@ export function renderThanosHtml(report: SealedRunReport): string {
       });
     }
 
-    // Formal Gate Ledger (Option F)
+    // Formal Gate Ledger (Option F) + Planned-vs-Graded Coverage
     function renderGates() {
-      document.getElementById('gate-ledger').innerHTML = summary.gates.map(g => {
-        const col = g.passed ? 'var(--success)' : g.severity === 'MANDATORY' ? 'var(--error)' : 'var(--warning)';
+      const gatesHtml = summary.gates.map(g => {
+        const st = g.status || (g.passed ? 'PASS' : 'FAIL');
+        const col = st === 'PASS' ? 'var(--success)' : st === 'INCONCLUSIVE' ? 'var(--warning)' : g.severity === 'MANDATORY' ? 'var(--error)' : 'var(--warning)';
         return '<div class="gate-row" style="border:1px solid var(--border);border-radius:8px;padding:8px 10px;background:var(--bg)">' +
           '<div><div style="font-weight:600">' + esc(g.label) + '</div>' +
           '<div class="mono" style="font-size:11px;color:var(--muted)">Actual: ' + esc(g.actual) + ' · Threshold: ' + esc(g.threshold) + '</div></div>' +
-          '<span class="audit-stamp mono" style="color:' + col + ';border:1.5px solid ' + col + '">' + (g.passed ? 'PASS' : 'FAIL') + '</span>' +
+          '<span class="audit-stamp mono" style="color:' + col + ';border:1.5px solid ' + col + '">' + st + '</span>' +
           '</div>';
       }).join('');
+      const cov = summary.coverage;
+      const covHtml = cov && cov.byCategory && cov.byCategory.length
+        ? '<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border)">' +
+          '<div class="mono" style="font-size:11px;font-weight:700;margin-bottom:6px;color:var(--muted)">PLANNED VS GRADED COVERAGE (' +
+            cov.gradedPairs + '/' + cov.plannedPairs + ' pairs · ' + cov.gradedCases + '/' + cov.plannedCases + ' cases · r=' + cov.repetitions + ')</div>' +
+          cov.byCategory.map(c => {
+            const cCol = c.meetsThreshold ? 'var(--success)' : c.required ? 'var(--warning)' : 'var(--muted)';
+            const reqTag = c.required ? ' <span style="color:var(--warning);font-weight:700">[REQ]</span>' : '';
+            return '<div class="mono" style="display:flex;justify-content:space-between;font-size:11px;padding:2px 0">' +
+              '<span>' + esc(c.category) + reqTag + '</span>' +
+              '<span style="color:' + cCol + '">' + c.gradedPairs + '/' + c.plannedPairs + ' (' + pct(c.gradedCoverageRate) + ')</span>' +
+            '</div>';
+          }).join('') +
+          '</div>'
+        : '';
+      document.getElementById('gate-ledger').innerHTML = gatesHtml + covHtml;
       const provHtml = REPORT.provenance
         ? '<div style="width:100%;margin-top:6px;padding-top:6px;border-top:1px dashed var(--border);display:flex;flex-direction:column;gap:2px;font-size:10.5px;color:var(--muted)">' +
           '<div><strong>Host:</strong> ' + esc(formatHostEnv(REPORT.provenance.host)) + '</div>' +

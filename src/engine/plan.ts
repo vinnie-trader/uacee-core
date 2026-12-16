@@ -59,6 +59,8 @@ export type AcceptanceGates = {
   zeroSecurityRegressions?: boolean;
   equivalenceMargin?: number;
   minRepeatabilityRate?: number;
+  requiredCategories?: string[];
+  minCategoryGradedRate?: number;
 };
 
 export type RunPlan = {
@@ -308,6 +310,14 @@ export function validateRunPlan(input: unknown): { valid: true; plan: RunPlan } 
     }
     if (input.gates.maxP95LatencyMs !== undefined && (typeof input.gates.maxP95LatencyMs !== 'number' || input.gates.maxP95LatencyMs <= 0)) {
       issues.push({ path: 'gates.maxP95LatencyMs', message: 'maxP95LatencyMs must be > 0' });
+    }
+    if (input.gates.requiredCategories !== undefined) {
+      if (!Array.isArray(input.gates.requiredCategories) || !input.gates.requiredCategories.every(isNonEmpty)) {
+        issues.push({ path: 'gates.requiredCategories', message: 'requiredCategories must be an array of non-empty strings' });
+      }
+    }
+    if (input.gates.minCategoryGradedRate !== undefined && !isRate(input.gates.minCategoryGradedRate)) {
+      issues.push({ path: 'gates.minCategoryGradedRate', message: 'minCategoryGradedRate must be in [0, 1]' });
     }
   }
 

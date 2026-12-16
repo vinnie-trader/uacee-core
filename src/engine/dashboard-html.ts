@@ -757,9 +757,12 @@ export function renderConsolidatedDashboardHtml(inputs: DashboardRunInput[]): st
         : ' · Runtime provenance: pre-v2.0.0 run (not captured)';
       document.getElementById('insp-sub').textContent =
         r.fromModel + ' → ' + r.toModel + ' · ' + r.decisionSummary + ' · Digest: ' + r.evidenceDigest.slice(0, 26) + '…' + provSummary;
-      document.getElementById('insp-gates').innerHTML = (r.gates || []).map(g =>
-        '<span class="pill ' + (g.passed ? 'pill-go' : 'pill-err') + ' mono">' + (g.passed ? '✓ ' : '✕ ') + esc(g.label) + ': ' + esc(g.actual) + ' (' + esc(g.threshold) + ')</span>'
-      ).join('');
+      document.getElementById('insp-gates').innerHTML = (r.gates || []).map(g => {
+        const st = g.status || (g.passed ? 'PASS' : 'FAIL');
+        const cls = st === 'PASS' ? 'pill-go' : st === 'INCONCLUSIVE' ? 'pill-warn' : 'pill-err';
+        const icon = st === 'PASS' ? '✓ ' : st === 'INCONCLUSIVE' ? '? ' : '✕ ';
+        return '<span class="pill ' + cls + ' mono">' + icon + esc(g.label) + ': ' + esc(g.actual) + ' (' + esc(g.threshold) + ')</span>';
+      }).join('');
       const vCol = v => v === 'PASS' ? 'var(--success)' : v === 'FAIL' ? 'var(--error)' : 'var(--warning)';
       document.getElementById('insp-cases').innerHTML = (r.cases || []).map(c =>
         '<div style="padding:12px;border-radius:10px;background:var(--bg);border:1px solid var(--border)">' +

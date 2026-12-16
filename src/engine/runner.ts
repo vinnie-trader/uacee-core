@@ -225,7 +225,10 @@ export async function runEvaluationPlan(plan: RunPlan, options: RunOptions = {})
   }
 
   const completedAt = new Date().toISOString();
-  const summary = computeEvaluationSummary(plan.from, plan.to, attempts, plan.gates);
+  const summary = computeEvaluationSummary(plan.from, plan.to, attempts, plan.gates, {
+    cases: plan.cases,
+    repetitions: plan.execution.repetitions
+  });
 
   const provenance: RunProvenance = {
     host,

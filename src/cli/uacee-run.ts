@@ -262,6 +262,14 @@ async function main(): Promise<void> {
         regressions: summary.paired.regressions,
         improvements: summary.paired.improvements,
         mcnemarPValue: summary.paired.mcnemarPValue,
+        inferenceMode: summary.paired.inferenceMode,
+        effectiveGradedPairs: summary.paired.effectiveGradedPairs,
+        designEffect: summary.paired.designEffect,
+        coverage: {
+          plannedPairs: summary.coverage.plannedPairs,
+          gradedPairs: summary.coverage.gradedPairs,
+          gradedCoverageRate: summary.coverage.gradedCoverageRate
+        },
         evidenceDigest: report.evidenceDigest
       },
       null,
