@@ -117,6 +117,13 @@
       </div>
     </div>
 
+    <div class="box" style="margin-top:12px">
+      <strong>Experiment C — Live Two-Model Local Routed Workflow (v3.0-D · 108 Cases, Seatbelt Sandbox + Ed25519 Signed)</strong>
+      <p style="margin:6px 0 0">
+        Routing strictly by category prefix — <strong>Software testing (21) + Agent evaluation (18)</strong> to <span class="mono">qwen2.5-coder:7b</span> (39 cases, 31/38 graded, 5.1 s p50, 6m 48s) and <strong>Security (16) + Statistics (17) + Benchmark design (18) + Runtime &amp; efficiency (18)</strong> to <span class="mono">qwen3.5-4b-mlx</span> (69 cases, 58/63 graded, 15.2 s p50, 25m 56s) — achieved <strong>89/108 (82.4% effective, 88.1% graded)</strong>, beating both single-model baselines (<span class="mono">qwen2.5-coder:7b</span> 78/108 = 72.2%, McNemar <strong>p = 0.00086</strong>, +19 imp / 3 reg; <span class="mono">qwen3.5-4b-mlx</span> 87/108 = 80.6%) with <strong>0 Security regressions (16/16 graded, 93.8% Security, 100% Statistics)</strong> and <strong>93.5% completion</strong> in 32m 44s total routed compute. Because the plan's strict <span class="mono">minCompletionRate >= 95.0%</span> gate was not met (7 ungraded cutoffs), UACEE honestly emitted <span class="mono">INSUFFICIENT_EVIDENCE</span> rather than auto-stamping <span class="mono">GO</span>.
+      </p>
+    </div>
+
     <h2>4. Screening Summary &amp; Apple M2 Air (8 GB) Operating Rules</h2>
     <table>
       <thead>
@@ -145,7 +152,8 @@
         • 108-case 2048 Goldilocks: runId=1529002c-bade-4147-9d04-67ba23aa517e · evidenceDigest=sha256:0040002defdee57e1b56f753e1836cc98efc2aa8ab06bfeb2580d71d42bc8011 · planDigest=sha256:a18e3ca426e8bfffa22517dd61947dfad50ac7aee73b1cad1c391093f8b59a9f<br/>
         • Tier-1 r=2 Repeatability: runId=e0579766-12e2-4e27-9677-5614fa897246 · evidenceDigest=sha256:819a7db971ed9580002c0e43f2d622fa8728d2289d73761daa57ad7ed339fa45 · planDigest=sha256:d3be078ea02a971e45ac899b18695e06c7eaa9ad79a02f5425254aeae46ed87d<br/>
         • git-patch unified (0/3): runId=1e012d54-ac59-492a-8c9c-a9d089ba54d2 · evidenceDigest=sha256:9edcc0f8ececa07fb8f4f835938066fbbbf444c8bac8ec1ab0180d7393b99023 · planDigest=sha256:7437ad6bb64bd5fb6e6296aa6a9650ee9eefafb5e48282528b75fb261ce2219a<br/>
-        • git-patch SEARCH/REPLACE (3/3): runId=ce60c420-82c6-4677-bed3-4e9e80fce960 · evidenceDigest=sha256:d15fefc22fcf1dc02ffc285eef2b55d9932e291af88e9e40ab6556c01732fc0f · planDigest=sha256:928d227ece263e4fa98ff4b5f2bdbc1418500a766bd653c3d2ae35c52cb476dd
+        • git-patch SEARCH/REPLACE (3/3): runId=ce60c420-82c6-4677-bed3-4e9e80fce960 · evidenceDigest=sha256:d15fefc22fcf1dc02ffc285eef2b55d9932e291af88e9e40ab6556c01732fc0f · planDigest=sha256:928d227ece263e4fa98ff4b5f2bdbc1418500a766bd653c3d2ae35c52cb476dd<br/>
+        • v3.0-D Live Two-Model Routed (89/108, Ed25519 signed): runId=282ad495-3676-4430-843b-6aafac07793c · evidenceDigest=sha256:dc05ea548833ea49ccbfede88fd847e9c113e76dcc38c6349be788b1732ab7b6 · planDigest=sha256:0b6d76f0d47917020deda367be38401977615cea95b58d1219374bbe551abddc
       </div>
       <div style="margin-top:6px">Host macOS 27.2.1 (Apple M2, 8 GB) · LM Studio 0.4.31+1 (mlx 4bit, ctx 8192) · Ollama 0.40.22 (gguf 7.6B Q4_K_M) · Repositories: vinnie-trader/uacee-core &amp; vinnie-trader/uacee-research.</div>
     </footer>
