@@ -1,4 +1,5 @@
 import { isLoopbackUrl, type ArmConfig } from './plan.js';
+import { checkRemoteOperatorPolicy, type RemoteOperatorPolicy } from './policy.js';
 
 export type ChatUsage = {
   promptTokens?: number;
@@ -40,6 +41,8 @@ export type InferenceCall = {
   repeat: number;
   prompt: string;
   systemPrompt?: string;
+  remotePolicy?: RemoteOperatorPolicy;
+  requireRemotePolicy?: boolean;
 };
 
 export type InferenceTransport = (call: InferenceCall) => Promise<ModelResponse>;
@@ -63,7 +66,11 @@ function buildOllamaChatUrl(baseUrl: string): string {
   return `${trimmed}/api/chat`;
 }
 
-function validateAdapterEndpoint(arm: ArmConfig): string | null {
+function validateAdapterEndpoint(
+  arm: ArmConfig,
+  remotePolicy?: RemoteOperatorPolicy,
+  requireRemotePolicy = false
+): string | null {
   let parsed: URL;
   try {
     parsed = new URL(arm.baseUrl);
@@ -83,6 +90,10 @@ function validateAdapterEndpoint(arm: ArmConfig): string | null {
     if (parsed.protocol !== 'https:') {
       return `Remote endpoint ${parsed.origin} must use https://`;
     }
+    const policyCheck = checkRemoteOperatorPolicy(arm, remotePolicy, requireRemotePolicy);
+    if (!policyCheck.allowed) {
+      return policyCheck.reason;
+    }
   }
   return null;
 }
@@ -100,7 +111,7 @@ export async function invokeOllamaNative(call: InferenceCall): Promise<ModelResp
   const elapsed = () => Math.round(performance.now() - started);
   const { arm } = call;
 
-  const endpointErr = validateAdapterEndpoint(arm);
+  const endpointErr = validateAdapterEndpoint(arm, call.remotePolicy, call.requireRemotePolicy);
   if (endpointErr) {
     return {
       ok: false,
@@ -236,7 +247,7 @@ export async function invokeOpenAiCompatible(call: InferenceCall): Promise<Model
   const elapsed = () => Math.round(performance.now() - started);
   const { arm } = call;
 
-  const endpointErr = validateAdapterEndpoint(arm);
+  const endpointErr = validateAdapterEndpoint(arm, call.remotePolicy, call.requireRemotePolicy);
   if (endpointErr) {
     return {
       ok: false,

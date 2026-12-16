@@ -8,6 +8,8 @@ import { renderThanosHtml } from '../engine/report-html.js';
 import { renderHtmlToPdf } from '../engine/report-pdf.js';
 import { appendRunHistory, resolveSafeOutDir } from '../engine/history.js';
 import { prepareArmModel, releaseArmModel } from '../engine/lifecycle.js';
+import { loadRemoteOperatorPolicyFile } from '../engine/policy.js';
+import { signRunReport } from '../engine/attestation.js';
 
 type CliArgs = {
   planPath: string;
@@ -28,6 +30,10 @@ type CliArgs = {
   maxTokens?: number;
   repetitions?: number;
   allowRemote: boolean;
+  policyPath?: string;
+  requirePolicy: boolean;
+  signKeyPath?: string;
+  signKeyId?: string;
 };
 
 function parseArgs(argv: string[]): CliArgs {
@@ -49,6 +55,10 @@ function parseArgs(argv: string[]): CliArgs {
   let maxTokens: number | undefined;
   let repetitions: number | undefined;
   let allowRemote = false;
+  let policyPath: string | undefined = process.env.UACEE_REMOTE_POLICY;
+  let requirePolicy = false;
+  let signKeyPath: string | undefined;
+  let signKeyId: string | undefined;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -70,6 +80,10 @@ function parseArgs(argv: string[]): CliArgs {
     else if (arg === '--max-tokens' && argv[i + 1]) maxTokens = Number.parseInt(argv[++i], 10);
     else if (arg === '--repetitions' && argv[i + 1]) repetitions = Number.parseInt(argv[++i], 10);
     else if (arg === '--allow-remote') allowRemote = true;
+    else if (arg === '--policy' && argv[i + 1]) policyPath = argv[++i];
+    else if (arg === '--require-policy') requirePolicy = true;
+    else if (arg === '--sign-key' && argv[i + 1]) signKeyPath = argv[++i];
+    else if (arg === '--sign-key-id' && argv[i + 1]) signKeyId = argv[++i];
   }
 
   if (!planPath) {
@@ -95,7 +109,11 @@ function parseArgs(argv: string[]): CliArgs {
     toApiKeyEnv,
     maxTokens,
     repetitions,
-    allowRemote
+    allowRemote,
+    policyPath: policyPath ? resolve(policyPath) : undefined,
+    requirePolicy,
+    signKeyPath: signKeyPath ? resolve(signKeyPath) : undefined,
+    signKeyId
   };
 }
 
@@ -190,10 +208,15 @@ async function main(): Promise<void> {
     log(`[uacee] Reusing verified FROM baseline from run ${reuseFromReport.runId} (${reuseFromReport.completedAt})`);
   }
 
+  const remotePolicy = args.policyPath ? loadRemoteOperatorPolicyFile(args.policyPath) : undefined;
+  const signPrivateKeyPem = args.signKeyPath ? readFileSync(args.signKeyPath, 'utf8') : undefined;
+
   const report = await runEvaluationPlan(plan, {
     transport,
     mode: useMock ? 'MOCK' : 'LIVE',
     reuseFromReport,
+    remotePolicy,
+    requireRemotePolicy: args.requirePolicy,
     onArmStart: async (role, arm) => {
       if (!useMock && autoSwap) {
         await prepareArmModel(arm, log);
@@ -228,6 +251,12 @@ async function main(): Promise<void> {
     const defaultHtmlPath = join(safeDir, 'thanos-report.html');
     const defaultPdfPath = join(safeDir, 'thanos-report.pdf');
     writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\n', 'utf8');
+    if (signPrivateKeyPem) {
+      const attestation = signRunReport(report, signPrivateKeyPem, { keyId: args.signKeyId });
+      const sigPath = join(safeDir, 'run-report.sig.json');
+      writeFileSync(sigPath, JSON.stringify(attestation, null, 2) + '\n', 'utf8');
+      process.stderr.write(`[uacee] Wrote detached Ed25519 attestation to ${sigPath}\n`);
+    }
     writeFileSync(defaultHtmlPath, renderThanosHtml(report), 'utf8');
     const historyPath = join(dirname(outDir), 'runs-history.jsonl');
     appendRunHistory(historyPath, report, safeDir);

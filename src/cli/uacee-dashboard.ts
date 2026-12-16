@@ -1,64 +1,56 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
-import type { SealedRunReport } from '../engine/runner.js';
-import { renderConsolidatedDashboardHtml, type DashboardRunInput } from '../engine/dashboard-html.js';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { renderConsolidatedDashboardHtml } from '../engine/dashboard-html.js';
+import { loadVerifiedDashboardRuns } from '../engine/dashboard-loader.js';
 import { renderHtmlToPdf } from '../engine/report-pdf.js';
 
-function parseArgs(argv: string[]): { rootDir: string; outPath: string; includeMock: boolean } {
+function parseArgs(argv: string[]): {
+  rootDir: string;
+  outPath: string;
+  includeMock: boolean;
+  verifyKeyPath?: string;
+} {
   let rootDir = 'output';
   let outPath = 'output/uacee-dashboard.html';
   let includeMock = false;
+  let verifyKeyPath: string | undefined;
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--root' && argv[i + 1]) rootDir = argv[++i];
     else if (arg === '--out' && argv[i + 1]) outPath = argv[++i];
     else if (arg === '--include-mock') includeMock = true;
+    else if (arg === '--verify-key' && argv[i + 1]) verifyKeyPath = argv[++i];
   }
-  return { rootDir: resolve(rootDir), outPath: resolve(outPath), includeMock };
-}
-
-function findReportFiles(dir: string, out: string[] = []): string[] {
-  if (!existsSync(dir)) return out;
-  for (const entry of readdirSync(dir)) {
-    const full = join(dir, entry);
-    const st = statSync(full);
-    if (st.isDirectory()) findReportFiles(full, out);
-    else if (entry === 'run-report.json') out.push(full);
-  }
-  return out;
+  return {
+    rootDir: resolve(rootDir),
+    outPath: resolve(outPath),
+    includeMock,
+    verifyKeyPath: verifyKeyPath ? resolve(verifyKeyPath) : undefined
+  };
 }
 
 async function main(): Promise<void> {
-  const { rootDir, outPath, includeMock } = parseArgs(process.argv.slice(2));
-  const files = findReportFiles(rootDir);
+  const { rootDir, outPath, includeMock, verifyKeyPath } = parseArgs(process.argv.slice(2));
   const outDir = dirname(outPath);
+  const publicKeyPem = verifyKeyPath ? readFileSync(verifyKeyPath, 'utf8') : undefined;
 
-  const inputs: DashboardRunInput[] = [];
-  for (const file of files) {
-    try {
-      const parsed = JSON.parse(readFileSync(file, 'utf8')) as SealedRunReport;
-      if (parsed.schemaVersion !== '2.0' || !parsed.summary || !Array.isArray(parsed.attempts)) continue;
-      if (!includeMock && parsed.mode === 'MOCK') continue;
-      const runDir = dirname(file);
-      const htmlFile = join(runDir, 'thanos-report.html');
-      const pdfFile = join(runDir, 'thanos-report.pdf');
-      inputs.push({
-        report: parsed,
-        relativeHtmlPath: relative(outDir, htmlFile),
-        relativePdfPath: existsSync(pdfFile) ? relative(outDir, pdfFile) : undefined,
-        absoluteHtmlPath: htmlFile,
-        absolutePdfPath: existsSync(pdfFile) ? pdfFile : undefined
-      });
-    } catch {
-      // Skip malformed JSON files
-    }
+  const { inputs, rejected } = loadVerifiedDashboardRuns(rootDir, {
+    outDir,
+    includeMock,
+    publicKeyPem
+  });
+
+  for (const r of rejected) {
+    process.stderr.write(`[uacee] REJECTED run report ${r.file}: ${r.reason}\n`);
   }
 
   mkdirSync(outDir, { recursive: true });
   const html = renderConsolidatedDashboardHtml(inputs);
   writeFileSync(outPath, html, 'utf8');
-  process.stderr.write(`[uacee] Wrote Consolidated Dashboard (${inputs.length} runs) to ${outPath}\n`);
+  process.stderr.write(
+    `[uacee] Wrote Consolidated Dashboard (${inputs.length} verified runs, ${rejected.length} rejected) to ${outPath}\n`
+  );
 
   const pdfPath = outPath.replace(/\.html$/i, '.pdf');
   const pdf = await renderHtmlToPdf(outPath, pdfPath);

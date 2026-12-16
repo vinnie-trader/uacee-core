@@ -9,6 +9,7 @@ import {
   type RunProvenance
 } from './provenance.js';
 import { computeEvaluationSummary, type AttemptEvidence, type EvaluationSummary } from './stats.js';
+import type { RemoteOperatorPolicy } from './policy.js';
 
 export type ReusedBaselineMeta = {
   sourceRunId: string;
@@ -44,6 +45,8 @@ export type RunOptions = {
   mode?: 'LIVE' | 'MOCK';
   runId?: string;
   reuseFromReport?: SealedRunReport;
+  remotePolicy?: RemoteOperatorPolicy;
+  requireRemotePolicy?: boolean;
   onArmStart?: (role: 'from' | 'to', arm: ArmConfig) => void | Promise<void>;
   onArmEnd?: (role: 'from' | 'to', arm: ArmConfig) => void | Promise<void>;
   onAttemptComplete?: (attempt: AttemptEvidence, index: number, total: number) => void;
@@ -178,7 +181,9 @@ export async function runEvaluationPlan(plan: RunPlan, options: RunOptions = {})
           caseId: evalCase.id,
           repeat,
           prompt: evalCase.prompt,
-          systemPrompt: evalCase.systemPrompt
+          systemPrompt: evalCase.systemPrompt,
+          remotePolicy: options.remotePolicy,
+          requireRemotePolicy: options.requireRemotePolicy
         });
 
         if (response.ok) {
