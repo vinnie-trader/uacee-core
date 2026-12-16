@@ -349,6 +349,35 @@ export function renderThanosHtml(report: SealedRunReport): string {
       </div>
     </section>
 
+    <!-- ROW 2B: Planned vs. Graded Coverage Ledger (Full Width Table) -->
+    <section id="coverage-card-wrap" class="bento" style="display:none">
+      <div class="card span-12">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+          <div>
+            <h2>Planned vs. Graded Coverage Ledger</h2>
+            <p class="sub" style="margin-bottom:0">Per-category planned slots versus actually graded pairs (highlights required categories and shortfalls)</p>
+          </div>
+          <span id="coverage-summary-pill" class="pill mono" style="color:var(--fg)"></span>
+        </div>
+        <div style="overflow-x:auto;max-height:340px;overflow-y:auto;border:1px solid var(--border);border-radius:10px">
+          <table style="width:100%;border-collapse:collapse;font-size:12px">
+            <thead style="position:sticky;top:0;background:var(--surface-2);z-index:1">
+              <tr class="mono" style="text-align:left;font-size:11px;color:var(--muted);border-bottom:1px solid var(--border)">
+                <th style="padding:8px 10px">Category</th>
+                <th style="padding:8px 10px;text-align:center">Role</th>
+                <th style="padding:8px 10px;text-align:right">Cases (Graded / Planned)</th>
+                <th style="padding:8px 10px;text-align:right">Pairs (Graded / Planned)</th>
+                <th style="padding:8px 10px;text-align:right">Ungraded</th>
+                <th style="padding:8px 10px;min-width:160px">Coverage</th>
+                <th style="padding:8px 10px;text-align:center">Status</th>
+              </tr>
+            </thead>
+            <tbody id="coverage-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
     <!-- ROW 3: Interactive Provenance & Evidence Graph (Full Width) -->
     <section class="bento">
       <div class="card span-12">
@@ -841,9 +870,9 @@ export function renderThanosHtml(report: SealedRunReport): string {
       });
     }
 
-    // Formal Gate Ledger (Option F) + Planned-vs-Graded Coverage
+    // Formal Gate Ledger (Option F) + Planned-vs-Graded Coverage Table
     function renderGates() {
-      const gatesHtml = summary.gates.map(g => {
+      document.getElementById('gate-ledger').innerHTML = summary.gates.map(g => {
         const st = g.status || (g.passed ? 'PASS' : 'FAIL');
         const col = st === 'PASS' ? 'var(--success)' : st === 'INCONCLUSIVE' ? 'var(--warning)' : g.severity === 'MANDATORY' ? 'var(--error)' : 'var(--warning)';
         return '<div class="gate-row" style="border:1px solid var(--border);border-radius:8px;padding:8px 10px;background:var(--bg)">' +
@@ -853,21 +882,41 @@ export function renderThanosHtml(report: SealedRunReport): string {
           '</div>';
       }).join('');
       const cov = summary.coverage;
-      const covHtml = cov && cov.byCategory && cov.byCategory.length
-        ? '<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border)">' +
-          '<div class="mono" style="font-size:11px;font-weight:700;margin-bottom:6px;color:var(--muted)">PLANNED VS GRADED COVERAGE (' +
-            cov.gradedPairs + '/' + cov.plannedPairs + ' pairs · ' + cov.gradedCases + '/' + cov.plannedCases + ' cases · r=' + cov.repetitions + ')</div>' +
-          cov.byCategory.map(c => {
-            const cCol = c.meetsThreshold ? 'var(--success)' : c.required ? 'var(--warning)' : 'var(--muted)';
-            const reqTag = c.required ? ' <span style="color:var(--warning);font-weight:700">[REQ]</span>' : '';
-            return '<div class="mono" style="display:flex;justify-content:space-between;font-size:11px;padding:2px 0">' +
-              '<span>' + esc(c.category) + reqTag + '</span>' +
-              '<span style="color:' + cCol + '">' + c.gradedPairs + '/' + c.plannedPairs + ' (' + pct(c.gradedCoverageRate) + ')</span>' +
-            '</div>';
-          }).join('') +
-          '</div>'
-        : '';
-      document.getElementById('gate-ledger').innerHTML = gatesHtml + covHtml;
+      const covWrap = document.getElementById('coverage-card-wrap');
+      if (cov && cov.byCategory && cov.byCategory.length && covWrap) {
+        covWrap.style.display = 'grid';
+        document.getElementById('coverage-summary-pill').textContent =
+          'PLANNED VS GRADED COVERAGE: ' + cov.gradedPairs + '/' + cov.plannedPairs + ' pairs (' + pct(cov.gradedCoverageRate) + ') · ' +
+          cov.gradedCases + '/' + cov.plannedCases + ' cases · r=' + cov.repetitions + ' · target ≥ ' + pct(cov.minCategoryGradedRate);
+        document.getElementById('coverage-tbody').innerHTML = cov.byCategory.map((c, idx) => {
+          const pctNum = Math.round(c.gradedCoverageRate * 1000) / 10;
+          const barCol = c.meetsThreshold ? 'var(--success)' : c.required ? 'var(--warning)' : 'var(--muted)';
+          const stLabel = c.meetsThreshold ? 'MET' : c.required ? 'SHORT' : 'BELOW';
+          const stBg = c.meetsThreshold ? 'rgba(16,185,129,0.14)' : c.required ? 'rgba(245,158,11,0.16)' : 'var(--surface-2)';
+          const rowBg = idx % 2 === 1 ? 'background:var(--surface-2)' : '';
+          const roleCell = c.required
+            ? '<span class="pill mono" style="padding:1px 6px;font-size:10px;color:var(--warning);border-color:var(--warning)">REQUIRED</span>'
+            : '<span class="mono" style="font-size:10.5px;color:var(--muted)">Standard</span>';
+          return '<tr style="border-bottom:1px solid var(--border);' + rowBg + '">' +
+            '<td style="padding:7px 10px;font-weight:500">' + esc(c.category) + '</td>' +
+            '<td style="padding:7px 10px;text-align:center">' + roleCell + '</td>' +
+            '<td class="mono" style="padding:7px 10px;text-align:right">' + c.gradedCases + ' / ' + c.plannedCases + '</td>' +
+            '<td class="mono" style="padding:7px 10px;text-align:right">' + c.gradedPairs + ' / ' + c.plannedPairs + '</td>' +
+            '<td class="mono" style="padding:7px 10px;text-align:right;color:' + (c.ungradedPairs > 0 ? 'var(--warning)' : 'var(--muted)') + '">' + c.ungradedPairs + '</td>' +
+            '<td style="padding:7px 10px">' +
+              '<div style="display:flex;align-items:center;gap:8px">' +
+                '<div style="flex:1;height:7px;border-radius:4px;background:var(--border);overflow:hidden">' +
+                  '<div style="height:100%;width:' + Math.min(100, pctNum) + '%;background:' + barCol + ';border-radius:4px"></div>' +
+                '</div>' +
+                '<span class="mono" style="font-size:11px;min-width:44px;text-align:right;color:' + barCol + '">' + pct(c.gradedCoverageRate) + '</span>' +
+              '</div>' +
+            '</td>' +
+            '<td style="padding:7px 10px;text-align:center">' +
+              '<span class="mono" style="font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;color:' + barCol + ';background:' + stBg + '">' + stLabel + '</span>' +
+            '</td>' +
+          '</tr>';
+        }).join('');
+      }
       const provHtml = REPORT.provenance
         ? '<div style="width:100%;margin-top:6px;padding-top:6px;border-top:1px dashed var(--border);display:flex;flex-direction:column;gap:2px;font-size:10.5px;color:var(--muted)">' +
           '<div><strong>Host:</strong> ' + esc(formatHostEnv(REPORT.provenance.host)) + '</div>' +
