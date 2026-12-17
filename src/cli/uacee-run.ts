@@ -32,6 +32,8 @@ type CliArgs = {
   allowRemote: boolean;
   policyPath?: string;
   requirePolicy: boolean;
+  requireSafeFormat: boolean;
+  requirePinnedModel: boolean;
   signKeyPath?: string;
   signKeyId?: string;
 };
@@ -57,6 +59,8 @@ function parseArgs(argv: string[]): CliArgs {
   let allowRemote = false;
   let policyPath: string | undefined = process.env.UACEE_REMOTE_POLICY;
   let requirePolicy = false;
+  let requireSafeFormat = false;
+  let requirePinnedModel = false;
   let signKeyPath: string | undefined;
   let signKeyId: string | undefined;
 
@@ -82,6 +86,8 @@ function parseArgs(argv: string[]): CliArgs {
     else if (arg === '--allow-remote') allowRemote = true;
     else if (arg === '--policy' && argv[i + 1]) policyPath = argv[++i];
     else if (arg === '--require-policy') requirePolicy = true;
+    else if (arg === '--require-safe-format') requireSafeFormat = true;
+    else if (arg === '--require-pinned-model') requirePinnedModel = true;
     else if (arg === '--sign-key' && argv[i + 1]) signKeyPath = argv[++i];
     else if (arg === '--sign-key-id' && argv[i + 1]) signKeyId = argv[++i];
   }
@@ -112,6 +118,8 @@ function parseArgs(argv: string[]): CliArgs {
     allowRemote,
     policyPath: policyPath ? resolve(policyPath) : undefined,
     requirePolicy,
+    requireSafeFormat,
+    requirePinnedModel,
     signKeyPath: signKeyPath ? resolve(signKeyPath) : undefined,
     signKeyId
   };
@@ -217,6 +225,8 @@ async function main(): Promise<void> {
     reuseFromReport,
     remotePolicy,
     requireRemotePolicy: args.requirePolicy,
+    requireSafeFormat: args.requireSafeFormat,
+    requirePinnedModel: args.requirePinnedModel,
     onArmStart: async (role, arm) => {
       if (!useMock && autoSwap) {
         await prepareArmModel(arm, log);

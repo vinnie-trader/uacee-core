@@ -8,6 +8,7 @@ import {
   type OracleSpec,
   type RunPlan
 } from './plan.js';
+import { SECURITY_PROBE_PACK } from './security-probes.js';
 
 export type RedactionFinding = {
   kind: string;
@@ -158,6 +159,7 @@ export type ImportWorkloadOptions = {
   repetitions?: number;
   gates?: Partial<AcceptanceGates>;
   redactSecrets?: boolean;
+  withSecurityProbes?: boolean;
 };
 
 export type ImportWorkloadResult = {
@@ -364,6 +366,12 @@ export function importWorkloadToRunPlan(rawContent: string, options: ImportWorkl
 
   if (cases.length === 0) {
     throw new Error('No valid evaluation cases could be imported (each row needs a prompt and expected/oracle)');
+  }
+
+  if (options.withSecurityProbes) {
+    for (const probe of SECURITY_PROBE_PACK) {
+      pushUniqueCase({ ...probe });
+    }
   }
 
   const hasSecurityCategory = cases.some(c => /security/i.test(c.category));

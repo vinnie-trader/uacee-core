@@ -24,6 +24,7 @@ export type ArmRuntimeProvenance = {
   runtimeName?: string;
   runtimeVersion?: string;
   modelFormat?: string;
+  modelDigest?: string;
   quantization?: string;
   parameterSize?: string;
   architecture?: string;
@@ -168,6 +169,16 @@ export async function probeArmRuntime(arm: ArmConfig, mode: 'LIVE' | 'MOCK'): Pr
       if (quant) prov.quantization = quant;
       if (params) prov.parameterSize = params;
       if (arch) prov.architecture = arch;
+    }
+
+    const tags = await fetchJsonWithTimeout(`${origin}/api/tags`);
+    if (tags && Array.isArray(tags.models)) {
+      const match = tags.models.find(
+        (m): m is Record<string, unknown> =>
+          Boolean(m && typeof m === 'object' && ((m as Record<string, unknown>).name === arm.model || (m as Record<string, unknown>).model === arm.model))
+      );
+      const digest = asNonEmptyString(match?.digest);
+      if (digest) prov.modelDigest = digest;
     }
 
     return prov;

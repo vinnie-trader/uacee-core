@@ -37,6 +37,7 @@ export type ArmConfig = {
   provider: 'openai-compatible' | 'ollama-native' | 'mock';
   baseUrl: string;
   model: string;
+  expectedModelDigest?: string;
   apiKeyEnv?: string;
   allowRemote?: boolean;
   systemPrompt?: string;

@@ -10,6 +10,7 @@ import {
 } from './provenance.js';
 import { computeEvaluationSummary, type AttemptEvidence, type EvaluationSummary } from './stats.js';
 import type { RemoteOperatorPolicy } from './policy.js';
+import { checkModelSupplyChain } from './supply-chain.js';
 
 export type ReusedBaselineMeta = {
   sourceRunId: string;
@@ -47,6 +48,8 @@ export type RunOptions = {
   reuseFromReport?: SealedRunReport;
   remotePolicy?: RemoteOperatorPolicy;
   requireRemotePolicy?: boolean;
+  requireSafeFormat?: boolean;
+  requirePinnedModel?: boolean;
   onArmStart?: (role: 'from' | 'to', arm: ArmConfig) => void | Promise<void>;
   onArmEnd?: (role: 'from' | 'to', arm: ArmConfig) => void | Promise<void>;
   onAttemptComplete?: (attempt: AttemptEvidence, index: number, total: number) => void;
@@ -173,6 +176,18 @@ export async function runEvaluationPlan(plan: RunPlan, options: RunOptions = {})
 
     const prov = await probeArmRuntime(arm, mode);
     armProvenance[role] = prov;
+
+    if (mode === 'LIVE') {
+      const sc = checkModelSupplyChain(arm, prov, {
+        requireSafeFormat: options.requireSafeFormat,
+        requirePinnedModel: options.requirePinnedModel,
+        expectedModelDigest: arm.expectedModelDigest,
+        pinnedModelDigests: options.remotePolicy?.pinnedModelDigests
+      });
+      if (!sc.ok) {
+        throw new Error(`Supply-chain security block (${sc.code}): ${sc.reason}`);
+      }
+    }
 
     for (let repeat = 1; repeat <= plan.execution.repetitions; repeat++) {
       for (const evalCase of plan.cases) {

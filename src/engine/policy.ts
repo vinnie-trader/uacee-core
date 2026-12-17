@@ -8,6 +8,7 @@ export type OriginPolicyRule = {
 export type RemoteOperatorPolicy = {
   schemaVersion: '1.0';
   allowedOrigins: Record<string, OriginPolicyRule>;
+  pinnedModelDigests?: Record<string, string>;
 };
 
 export type PolicyCheckResult =
@@ -67,10 +68,33 @@ export function validateRemoteOperatorPolicy(
     normalized[parsed.origin] = { allowedApiKeyEnvs: [...new Set(rule.allowedApiKeyEnvs)] };
   }
 
+  let pinnedModelDigests: Record<string, string> | undefined;
+  if (input.pinnedModelDigests !== undefined) {
+    if (!isRecord(input.pinnedModelDigests)) {
+      errors.push('pinnedModelDigests must be an object mapping model IDs to SHA-256 digests');
+    } else {
+      pinnedModelDigests = {};
+      for (const [m, d] of Object.entries(input.pinnedModelDigests)) {
+        if (!isNonEmpty(m) || !isNonEmpty(d)) {
+          errors.push(`pinnedModelDigests["${m}"] must be a non-empty digest string`);
+        } else {
+          pinnedModelDigests[m] = d.trim();
+        }
+      }
+    }
+  }
+
   if (errors.length > 0) {
     return { valid: false, errors };
   }
-  return { valid: true, policy: { schemaVersion: '1.0', allowedOrigins: normalized } };
+  return {
+    valid: true,
+    policy: {
+      schemaVersion: '1.0',
+      allowedOrigins: normalized,
+      ...(pinnedModelDigests ? { pinnedModelDigests } : {})
+    }
+  };
 }
 
 export function loadRemoteOperatorPolicyFile(filePath: string): RemoteOperatorPolicy {

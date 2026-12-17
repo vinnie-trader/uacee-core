@@ -20,6 +20,7 @@ function parseArgs(argv: string[]) {
   let allowRemote = false;
   let repetitions = 1;
   let redactSecrets = true;
+  let withSecurityProbes = false;
   let requiredCategories: string[] | undefined;
 
   for (let i = 0; i < argv.length; i++) {
@@ -41,6 +42,7 @@ function parseArgs(argv: string[]) {
     else if (arg === '--repetitions' && argv[i + 1]) repetitions = Number.parseInt(argv[++i], 10);
     else if (arg === '--no-redact') redactSecrets = false;
     else if (arg === '--redact-secrets') redactSecrets = true;
+    else if (arg === '--with-security-probes') withSecurityProbes = true;
     else if (arg === '--required-categories' && argv[i + 1]) {
       requiredCategories = argv[++i].split(',').map(s => s.trim()).filter(Boolean);
     }
@@ -69,6 +71,7 @@ function parseArgs(argv: string[]) {
     allowRemote,
     repetitions,
     redactSecrets,
+    withSecurityProbes,
     requiredCategories
   };
 }
@@ -81,6 +84,7 @@ function main(): void {
     title: args.title,
     repetitions: args.repetitions,
     redactSecrets: args.redactSecrets,
+    withSecurityProbes: args.withSecurityProbes,
     fromArm: {
       ...(args.fromModel ? { model: args.fromModel } : {}),
       ...(args.fromUrl ? { baseUrl: args.fromUrl } : {}),
