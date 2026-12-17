@@ -25,6 +25,8 @@
     "uacee:import": "node --import tsx src/cli/uacee-import.ts",
     "uacee:gate": "node --import tsx src/cli/uacee-gate.ts",
     "uacee:drift": "node --import tsx src/cli/uacee-drift.ts",
+    "uacee:cosign": "node --import tsx src/cli/uacee-cosign.ts",
+    "uacee:audit-pack": "node --import tsx src/cli/uacee-audit-pack.ts",
     "uacee:routed": "node --env-file-if-exists=.env --import tsx src/cli/uacee-routed.ts",
     "uacee:dashboard": "node --import tsx src/cli/uacee-dashboard.ts",
     "uacee:tier1": "npm run uacee:run -- --plan examples/plans/genesis-35/uacee-core-10-classified-v2.json --out output/tier1-core-10 --auto-swap && npm run uacee:dashboard",
