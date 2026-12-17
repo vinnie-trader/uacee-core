@@ -1,40 +1,52 @@
-# uacee-core (`v2.5.0`)
-**Universal AI Code Evaluation Engine** — Independent, deterministic `FROM → TO` LLM replacement assurance with tamper-evident provenance, formal statistical gates, and offline **THANOS v2** HTML/PDF reporting.
+# uacee-core (`v3.1.0`)
+**AI Model Change-Control & Release-Gating** — Before you swap a production LLM, agent, or quantization, UACEE runs your own real workload `FROM → TO` in an OS-kernel sandbox, blocks silent security regressions with textbook statistics, and issues a cryptographically signed `GO / NO_GO / INCONCLUSIVE` Audit Certificate.
 
-[Read the M2 Air 8 GB Technical Case Study (HTML)](docs/UACEE-M2-Air-8GB-Case-Study.html) · [Download Case Study PDF](docs/UACEE-M2-Air-8GB-Case-Study.pdf) · [GENESIS-35 Research Repo](https://github.com/vinnie-trader/uacee-research)
+[Executive Strategy & CRITIC Brief (PDF)](docs/UACEE-Enterprise-Strategy-and-Critic-Brief-v3.1.pdf) · [M2 Air 8 GB Technical Case Study (PDF)](docs/UACEE-M2-Air-8GB-Case-Study.pdf) · [GENESIS-35 Calibration Suite](https://github.com/vinnie-trader/uacee-research)
 
 ## Why UACEE?
-Leaderboards tell you a single score; **UACEE answers whether replacing Model A (`FROM`) with Model B (`TO`) is actually safe on your hardware**:
-- **6 Deterministic Oracles (Zero LLM-as-a-Judge):** `exact-text`, `trimmed-text`, `regex`, Ajv `json-schema`, scrubbed-env Python `command`, and temp-workspace multi-file **`git-patch`** (supporting Aider-style `SEARCH/REPLACE` blocks + `git apply --recount`, with `editablePaths` immutable grader enforcement and symlink rejection; note: subprocess execution does not claim OS/container sandboxing).
-- **Research-Backed Statistical Gates:** Wilson 95% CI, exact two-sided McNemar test, **`RP-018` TOST 90% CI Equivalence**, **`RP-024` Repeatability Stability**, and mandatory **`zeroSecurityRegressions`** hard-fail gating.
-- **8 GB Apple Silicon Ready:** Strictly serial `FROM → TO` execution with hands-free **`--auto-swap`** (LM Studio `lms` CLI + Ollama `keep_alive: 0`) and opt-in SHA-256-verified **`--reuse-from`** baseline caching.
-- **Tamper-Evident Audit Trail:** Automatically captures live Host & Runtime Provenance (OS, chip, RAM, Ollama/LM Studio versions, quantization, cloud `system_fingerprint`) sealed inside `evidenceDigest`, rendered to **THANOS v2** HTML/PDF and the **Consolidated Multi-Run Master Dashboard**.
+Prompt playgrounds help you tweak prompts; **UACEE is the cryptographically signed production release gate for swapping models**:
+- **OS-Kernel Sandboxed Grading (`v3.0-A`):** Native macOS Seatbelt (`sandbox-exec`) and Linux Bubblewrap (`bwrap`) isolate untrusted model code with zero network access, out-of-tree read-only graders, and real `unittest` count verification (blocking `os._exit(0)` cheats).
+- **Clustered Statistics & Honest `INCONCLUSIVE` Gates (`v3.0-B`):** Rao–Scott clustered Wilson 95% CI, Obuchowski + Newcombe paired 90% TOST CI, Durkalski–Obuchowski clustered McNemar (`r > 1`), mandatory `zeroSecurityRegressions`, explicit `INCONCLUSIVE` states, and Planned-vs-Graded Coverage Ledger.
+- **Enterprise Trust & Signing (`v3.0-C`):** Operator-side remote endpoint policy (`--policy`), optional detached **Ed25519** attestation (`--sign-key`, `run-report.sig.json`), and SHA-256 + signature verification on dashboard import.
+- **5-Minute Bring-Your-Own-Workload & GitHub PR Gate (`v3.1`):** Import your own `CSV`, `JSONL`, or OpenAI chat logs with automatic PII/secret redaction (`--redact-secrets`) and gate PR merges directly in GitHub Actions (`action.yml`).
 
-## Quickstart (100% Standalone)
+## 5-Minute Bring-Your-Own-Workload Quickstart
 
 ```sh
-# 1. Instant offline mock demo (zero model RAM required)
-npm run uacee:run -- --plan examples/plans/sample-v2-plan.json --out output/v2-demo --mock
+# 1. Import your own JSONL / CSV / OpenAI logs into a validated RunPlan (auto-redacts secrets & PII)
+npm run uacee:import -- \
+  --in examples/byow/customer-support-tasks.jsonl \
+  --out output/byow-plan.json \
+  --from-model gpt-4o --to-model qwen2.5-coder:7b --redact-secrets
 
-# 2. Hands-free GENESIS-35 v1.0 Tiers (--auto-swap + auto Master Dashboard)
+# 2. Run FROM -> TO evaluation (add --mock for instant offline verification, or omit for live endpoints)
+npm run uacee:run -- --plan output/byow-plan.json --out output/byow-run --mock
+
+# 3. Evaluate the CI / PR Release Gate (exits 0=GO, 1=NO_GO, 2=INCONCLUSIVE, 3=TAMPERED)
+npm run uacee:gate -- --report output/byow-run/run-report.json --markdown-out output/byow-run/pr-summary.md
+```
+
+### Drop-In GitHub Actions PR Gate (`action.yml`)
+```yaml
+- uses: vinnie-trader/uacee-core@v3.1.0
+  with:
+    plan: evals/production-swap-plan.json
+    policy: .uacee/remote-policy.json
+```
+
+## Calibration Suites & Local Hardware Demos (GENESIS-35)
+
+```sh
+# Hands-free GENESIS-35 calibration tiers (--auto-swap + verified Master Dashboard)
 npm run uacee:tier1   # 10-case Core Classified baseline
-npm run uacee:tier2   # 24-case GENESIS-35 Fast Screen (4 cases x 6 pillars, 2048 Goldilocks)
-npm run uacee:tier3   # 108-case GENESIS-35 Deep Certification (all 35 papers)
+npm run uacee:tier2   # 24-case Fast Screen (4 cases x 6 pillars)
+npm run uacee:tier3   # 108-case Deep Certification (all 35 papers)
 npm run uacee:patch   # 3-case multi-file git-patch SWE-bench suite
-
-# 3. Fast challenger sweep without duplicating plan JSONs (reuses verified FROM)
-npm run uacee:run -- \
-  --plan examples/plans/genesis-35/genesis-35-fast-screen-v2.json \
-  --reuse-from output/tier2-fast-24/run-report.json \
-  --to-model qwen2.5-coder:7b --to-provider ollama-native --to-url http://127.0.0.1:11434 \
-  --repetitions 2 --auto-swap --out output/sweep-run
-
-# 4. Rebuild Consolidated Multi-Run Master Dashboard (HTML + landscape A4 PDF)
 npm run uacee:dashboard
 ```
 
-- **Bundled Suites:** [examples/plans/genesis-35/](examples/plans/genesis-35/) (`10`, `24`, `108` cases) · [uacee-git-patch-suite-v2.json](examples/plans/uacee-git-patch-suite-v2.json) · [sample-v2-plan.json](examples/plans/sample-v2-plan.json)
-- **Fail-closed by default:** Non-loopback URLs require `"allowRemote": true` (or `--allow-remote`), API keys are read strictly from gitignored `.env` via `apiKeyEnv`, and every advisory verdict (`GO` / `CONDITIONAL_GO` / `NO_GO` / `INSUFFICIENT_EVIDENCE`) retains `humanApprovalRequired: true`.
+- **Bundled Examples:** [examples/byow/](examples/byow/) (Bring-Your-Own-Workload JSONL & CSV) · [examples/plans/genesis-35/](examples/plans/genesis-35/) · [uacee-git-patch-suite-v2.json](examples/plans/uacee-git-patch-suite-v2.json)
+- **Fail-closed by default:** Non-loopback URLs require `"allowRemote": true` (and optional operator `--policy`), API keys are read strictly via `apiKeyEnv`, and every verdict retains `humanApprovalRequired: true`.
 
 ---
 

@@ -1,0 +1,58 @@
+name: 'UACEE Model Change-Control Gate'
+description: 'Runs a paired FROM -> TO model evaluation in an OS-kernel sandbox and gates PR merges on GO / NO_GO / INCONCLUSIVE.'
+inputs:
+  plan:
+    description: 'Path to UACEE RunPlan v2.0 JSON file (or generated via uacee-import).'
+    required: true
+  out-dir:
+    description: 'Output directory for sealed run-report.json, THANOS HTML, and PR summary Markdown.'
+    required: false
+    default: 'uacee-gate-output'
+  mock:
+    description: 'Set to "true" to run in offline mock mode (CI smoke verification).'
+    required: false
+    default: 'false'
+  policy:
+    description: 'Optional path to operator-side RemoteOperatorPolicy JSON.'
+    required: false
+    default: ''
+  strict-advisory:
+    description: 'Fail CI on CONDITIONAL_GO (advisory gate failures).'
+    required: false
+    default: 'false'
+outputs:
+  summary-markdown:
+    description: 'Path to generated GitHub PR Markdown summary.'
+    value: ${{ steps.gate.outputs.markdown_path }}
+  report-path:
+    description: 'Path to sealed run-report.json.'
+    value: ${{ steps.run.outputs.report_path }}
+runs:
+  using: 'composite'
+  steps:
+    - name: Run UACEE paired evaluation
+      id: run
+      shell: bash
+      run: |
+        MOCK_FLAG=""
+        if [ "${{ inputs.mock }}" = "true" ]; then MOCK_FLAG="--mock"; fi
+        POLICY_FLAG=""
+        if [ -n "${{ inputs.policy }}" ]; then POLICY_FLAG="--policy ${{ inputs.policy }}"; fi
+        node --import tsx "${{ github.action_path }}/src/cli/uacee-run.ts" \
+          --plan "${{ inputs.plan }}" \
+          --out "${{ inputs.out-dir }}" \
+          $MOCK_FLAG $POLICY_FLAG
+        REPORT_FILE=$(find "${{ inputs.out-dir }}" -name "run-report.json" | head -n 1)
+        echo "report_path=$REPORT_FILE" >> "$GITHUB_OUTPUT"
+    - name: Evaluate UACEE PR Gate & publish Step Summary
+      id: gate
+      shell: bash
+      run: |
+        STRICT_FLAG=""
+        if [ "${{ inputs.strict-advisory }}" = "true" ]; then STRICT_FLAG="--strict-advisory"; fi
+        MD_PATH="${{ inputs.out-dir }}/pr-gate-summary.md"
+        echo "markdown_path=$MD_PATH" >> "$GITHUB_OUTPUT"
+        node --import tsx "${{ github.action_path }}/src/cli/uacee-gate.ts" \
+          --report "${{ steps.run.outputs.report_path }}" \
+          --markdown-out "$MD_PATH" \
+          $STRICT_FLAG
