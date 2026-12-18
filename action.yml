@@ -30,29 +30,58 @@ outputs:
 runs:
   using: 'composite'
   steps:
+    - name: Bootstrap UACEE runtime & Linux sandbox
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        set -euo pipefail
+        if [ "$(uname -s)" = "Linux" ] && ! command -v bwrap >/dev/null 2>&1; then
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap
+        fi
+        if [ ! -x "$ACTION_PATH/node_modules/.bin/tsx" ]; then
+          npm --prefix "$ACTION_PATH" ci --ignore-scripts --no-audit --no-fund
+        fi
     - name: Run UACEE paired evaluation
       id: run
       shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        INPUT_PLAN: ${{ inputs.plan }}
+        INPUT_OUT_DIR: ${{ inputs.out-dir }}
+        INPUT_MOCK: ${{ inputs.mock }}
+        INPUT_POLICY: ${{ inputs.policy }}
       run: |
-        MOCK_FLAG=""
-        if [ "${{ inputs.mock }}" = "true" ]; then MOCK_FLAG="--mock"; fi
-        POLICY_FLAG=""
-        if [ -n "${{ inputs.policy }}" ]; then POLICY_FLAG="--policy ${{ inputs.policy }}"; fi
-        node --import tsx "${{ github.action_path }}/src/cli/uacee-run.ts" \
-          --plan "${{ inputs.plan }}" \
-          --out "${{ inputs.out-dir }}" \
-          $MOCK_FLAG $POLICY_FLAG
-        REPORT_FILE=$(find "${{ inputs.out-dir }}" -name "run-report.json" | head -n 1)
+        set -euo pipefail
+        ARGS=(--plan "$INPUT_PLAN" --out "$INPUT_OUT_DIR")
+        if [ "$INPUT_MOCK" = "true" ]; then
+          ARGS+=(--mock)
+        fi
+        if [ -n "$INPUT_POLICY" ]; then
+          ARGS+=(--policy "$INPUT_POLICY")
+        fi
+        "$ACTION_PATH/node_modules/.bin/tsx" "$ACTION_PATH/src/cli/uacee-run.ts" "${ARGS[@]}"
+        REPORT_FILE=$(find "$INPUT_OUT_DIR" -name "run-report.json" | head -n 1)
+        if [ -z "$REPORT_FILE" ]; then
+          echo "::error::UACEE run completed without producing run-report.json in $INPUT_OUT_DIR"
+          exit 1
+        fi
         echo "report_path=$REPORT_FILE" >> "$GITHUB_OUTPUT"
     - name: Evaluate UACEE PR Gate & publish Step Summary
       id: gate
       shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        INPUT_OUT_DIR: ${{ inputs.out-dir }}
+        INPUT_STRICT_ADVISORY: ${{ inputs.strict-advisory }}
+        REPORT_PATH: ${{ steps.run.outputs.report_path }}
       run: |
-        STRICT_FLAG=""
-        if [ "${{ inputs.strict-advisory }}" = "true" ]; then STRICT_FLAG="--strict-advisory"; fi
-        MD_PATH="${{ inputs.out-dir }}/pr-gate-summary.md"
+        set -euo pipefail
+        MD_PATH="$INPUT_OUT_DIR/pr-gate-summary.md"
         echo "markdown_path=$MD_PATH" >> "$GITHUB_OUTPUT"
-        node --import tsx "${{ github.action_path }}/src/cli/uacee-gate.ts" \
-          --report "${{ steps.run.outputs.report_path }}" \
-          --markdown-out "$MD_PATH" \
-          $STRICT_FLAG
+        GATE_ARGS=(--report "$REPORT_PATH" --markdown-out "$MD_PATH")
+        if [ "$INPUT_STRICT_ADVISORY" = "true" ]; then
+          GATE_ARGS+=(--strict-advisory)
+        fi
+        "$ACTION_PATH/node_modules/.bin/tsx" "$ACTION_PATH/src/cli/uacee-gate.ts" "${GATE_ARGS[@]}"
