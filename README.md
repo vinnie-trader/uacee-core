@@ -34,6 +34,10 @@ npm run uacee:gate -- --report output/byow-run/run-report.json --markdown-out ou
     policy: .uacee/remote-policy.json
 ```
 
+### Platform Support (macOS, Linux & Windows)
+- **macOS & Linux:** Full zero-network OS-kernel sandboxing out of the box (`sandbox-exec` on macOS, `bwrap` on Linux).
+- **Windows:** Use the **GitHub Actions PR Gate** above (`ubuntu-latest`, zero local setup) or run locally inside **WSL2** (`sudo apt install bubblewrap`) while connecting to Ollama, LM Studio, or any cloud API. Non-code JSON/text workloads do not require the code sandbox.
+
 ## Calibration Suites & Local Hardware Demos (GENESIS-35)
 
 ```sh
