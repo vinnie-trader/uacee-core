@@ -171,3 +171,5 @@ outputs/
 
 # Internal EOD briefs (never commit)
 EOD_*.md
+docs/UACEE-Plain-English-Guide-*
+docs/UACEE-Enterprise-Strategy-and-Critic-Brief-*

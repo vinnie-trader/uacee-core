@@ -1,7 +1,7 @@
 # uacee-core (`v3.1.0`)
 **AI Model Change-Control & Release-Gating** — Before you swap a production LLM, agent, or quantization, UACEE runs your own real workload `FROM → TO` in an OS-kernel sandbox, blocks silent security regressions with textbook statistics, and issues a cryptographically signed `GO / NO_GO / INCONCLUSIVE` Audit Certificate.
 
-[Executive Strategy & CRITIC Brief (PDF)](docs/UACEE-Enterprise-Strategy-and-Critic-Brief-v3.1.pdf) · [M2 Air 8 GB Technical Case Study (PDF)](docs/UACEE-M2-Air-8GB-Case-Study.pdf) · [GENESIS-35 Calibration Suite](https://github.com/vinnie-trader/uacee-research)
+[Teardown #001 (Local Router Audit)](docs/TEARDOWN-001-Local-Router-Migration.md) · [Free 48-Hour Design-Partner Audit](docs/UACEE-Design-Partner-Offer.md) · [M2 Air 8 GB Technical Case Study (PDF)](docs/UACEE-M2-Air-8GB-Case-Study.pdf) · [GENESIS-35 Calibration Suite](https://github.com/vinnie-trader/uacee-research)
 
 ## Why UACEE?
 Prompt playgrounds help you tweak prompts; **UACEE is the cryptographically signed production release gate for swapping models**:
