@@ -168,3 +168,6 @@ output/
 outputs/
 .cache/
 .DS_Store
+
+# Internal EOD briefs (never commit)
+EOD_*.md
