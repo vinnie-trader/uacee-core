@@ -37,7 +37,7 @@ Most benchmark posts cherry-pick a headline accuracy number and declare victory.
 ## Why UACEE Still Refused to Emit `GO`
 Even though **89/108 (82.4%)** beat *both* single models and cut compute time by **43%** vs. `qwen3.5-4b-mlx` alone, UACEE's release gate emitted **`INSUFFICIENT_EVIDENCE`** (exit code `2` in CI):
 
-1. **Completion fell 1.5 pp short of SLA:** `93.5%` (101/108) vs. the plan's mandatory `>= 95.0%` bar — 7 cases hit the 2048-token cap (`1` on fast-path, `6` on deep-path).
+1. **Completion fell 1.5 pp short of SLA:** `93.5%` (101/108) vs. the plan's mandatory `>= 95.0%` bar — 7 cases were ungraded: `1` fast-path request timeout at 120 s (`g35-st-12`, timed out on both arms) and `6` deep-path 2048-token cutoffs (`finish_reason=length`).
 2. **Non-security regressions exceeded budget:** `3` regressions vs. `<= 2` allowed.
 
 ### Two Honest Caveats (What Real Governance Looks Like)
