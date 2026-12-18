@@ -36,7 +36,7 @@
     "uacee:patch": "npm run uacee:run -- --plan examples/plans/uacee-git-patch-suite-v2.json --out output/git-patch-v2 --auto-swap && npm run uacee:dashboard"
   },
   "dependencies": {
-    "ajv": "8.17.1",
+    "ajv": "^8.20.0",
     "ajv-formats": "3.0.1"
   },
   "devDependencies": {
