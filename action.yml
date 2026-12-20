@@ -1,5 +1,5 @@
-name: 'LLM Release & Security Gate (UACEE)'
-description: 'Sandboxed FROM -> TO LLM swap analytics & security gate. Blocks AI model regressions with GO / NO_GO PR verdicts.'
+name: 'LLM Swap Analysis'
+description: 'Sandboxed FROM -> TO LLM release & security gate (UACEE). Blocks AI model swap regressions with GO / NO_GO PR verdicts.'
 branding:
   icon: 'shield'
   color: 'blue'
