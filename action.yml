@@ -1,5 +1,5 @@
-name: 'UACEE Model Change-Control Gate'
-description: 'Runs a paired FROM -> TO model evaluation in an OS-kernel sandbox and gates PR merges on GO / NO_GO / INCONCLUSIVE.'
+name: 'UACEE AI & LLM Release Gate'
+description: 'Sandboxed FROM -> TO LLM evaluation & security gate for AI model swaps. Blocks regressions with GO / NO_GO PR verdicts.'
 branding:
   icon: 'shield'
   color: 'blue'

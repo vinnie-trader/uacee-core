@@ -1,4 +1,4 @@
-# uacee-core (`v3.3.0`)
+# uacee-core (`v3.3.1`)
 **AI Model Change-Control & Release-Gating** — Before you swap a production LLM, agent, or quantization, UACEE runs your own real workload `FROM → TO` in an OS-kernel sandbox, blocks silent security regressions with textbook statistics, and issues a cryptographically signed `GO / NO_GO / INCONCLUSIVE` Audit Certificate.
 
 [Teardown #001 (Local Router Audit)](docs/TEARDOWN-001-Local-Router-Migration.md) · [Free 48-Hour Design-Partner Audit](docs/UACEE-Design-Partner-Offer.md) · [M2 Air 8 GB Technical Case Study (PDF)](docs/UACEE-M2-Air-8GB-Case-Study.pdf) · [GENESIS-35 Calibration Suite](https://github.com/vinnie-trader/uacee-research)
@@ -28,7 +28,7 @@ npm run uacee:gate -- --report output/byow-run/run-report.json --markdown-out ou
 
 ### Drop-In GitHub Actions PR Gate (`action.yml`)
 ```yaml
-- uses: vinnie-trader/uacee-core@v3.3.0
+- uses: vinnie-trader/uacee-core@v3.3.1
   with:
     plan: evals/production-swap-plan.json
     policy: .uacee/remote-policy.json
