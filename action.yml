@@ -1,5 +1,8 @@
 name: 'UACEE Model Change-Control Gate'
 description: 'Runs a paired FROM -> TO model evaluation in an OS-kernel sandbox and gates PR merges on GO / NO_GO / INCONCLUSIVE.'
+branding:
+  icon: 'shield'
+  color: 'blue'
 inputs:
   plan:
     description: 'Path to UACEE RunPlan v2.0 JSON file (or generated via uacee-import).'
